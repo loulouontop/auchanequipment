@@ -1,0 +1,310 @@
+<?php
+
+
+
+/**
+
+ * Setup → Plugins → Auchan Equipment → Configure : FAR CSV import + SN categories.
+
+ */
+
+
+
+use Glpi\Application\View\TemplateRenderer;
+
+
+
+require_once dirname(__DIR__, 3) . '/inc/includes.php';
+
+require_once dirname(__DIR__) . '/inc/farcsvimport.class.php';
+
+
+
+plugin_auchanequipment_bootstrap();
+
+
+
+global $CFG_GLPI;
+
+
+
+Session::checkRight('config', READ);
+
+
+
+$can_write   = Session::haveRight('config', UPDATE);
+
+$can_import  = Session::haveRight('computer', CREATE);
+
+$config_url  = $CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/config.form.php';
+
+
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    if (!$can_write) {
+
+        Html::displayRightError();
+
+        exit;
+
+    }
+
+
+
+    if (isset($_POST['save_service_card_settings'])) {
+        $threshold = (float) ($_POST['repair_cost_threshold_percent'] ?? 0);
+        PluginAuchanequipmentPluginconfig::saveRepairThresholdPercent($threshold);
+        Session::addMessageAfterRedirect(
+            __('Service card settings saved.', 'auchanequipment'),
+            true,
+            INFO
+        );
+        Html::redirect($config_url);
+        exit;
+    }
+
+    if (isset($_POST['save_category_managers'])) {
+        $rows = isset($_POST['category_managers']) && is_array($_POST['category_managers'])
+            ? $_POST['category_managers']
+            : [];
+        PluginAuchanequipmentCategorymanager::saveMappingsFromPost($rows);
+        Session::addMessageAfterRedirect(
+            __('Category manager notifications saved.', 'auchanequipment'),
+            true,
+            INFO
+        );
+        Html::redirect($config_url);
+        exit;
+    }
+
+    if (isset($_POST['save_sn_categories'])) {
+
+        $ids = isset($_POST['sn_categories']) && is_array($_POST['sn_categories'])
+
+            ? $_POST['sn_categories']
+
+            : [];
+
+        PluginAuchanequipmentSncategory::saveMonitoredCategoryIds($ids);
+
+        Session::addMessageAfterRedirect(
+
+            __('Serial number categories saved.', 'auchanequipment'),
+
+            true,
+
+            INFO
+
+        );
+
+        Html::redirect($config_url);
+
+        exit;
+
+    }
+
+
+
+    if (isset($_POST['save_far_csv_mappings'])) {
+        $rows = isset($_POST['far_csv_mappings']) && is_array($_POST['far_csv_mappings'])
+            ? $_POST['far_csv_mappings']
+            : [];
+        PluginAuchanequipmentFarcsvconfig::saveMappingsFromPost($rows);
+        Session::addMessageAfterRedirect(
+            __('FAR CSV field mappings saved.', 'auchanequipment'),
+            true,
+            INFO
+        );
+        Html::redirect($config_url);
+        exit;
+    }
+
+    if (isset($_POST['import_far'])) {
+        if (isset($_POST['far_csv_mappings']) && is_array($_POST['far_csv_mappings'])) {
+            PluginAuchanequipmentFarcsvconfig::saveMappingsFromPost($_POST['far_csv_mappings']);
+        }
+
+        if (!$can_import) {
+            Html::displayRightError();
+            exit;
+        }
+
+        if (!isset($_FILES['farcsv']) || !is_array($_FILES['farcsv']) || (int) ($_FILES['farcsv']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+
+            Session::addMessageAfterRedirect(__('Please choose a CSV file.', 'auchanequipment'), false, ERROR);
+
+            Html::redirect($config_url);
+
+            exit;
+
+        }
+
+
+
+        $tmp    = (string) ($_FILES['farcsv']['tmp_name'] ?? '');
+
+        $entity = PluginAuchanequipmentEntityhelper::resolveImportEntityId();
+
+
+
+        $result = PluginAuchanequipmentFarCsvImport::importFromPath($tmp, $entity);
+
+        $_SESSION['plugin_auchanequipment_last_import'] = $result;
+
+
+
+        $summary = sprintf(
+            __('Import finished. Created: %1$d, updated: %2$d, skipped: %3$d. New models: %4$d, new locations: %5$d.', 'auchanequipment'),
+            $result['created'],
+            $result['updated'],
+            $result['skipped'],
+            $result['models_created'] ?? 0,
+            $result['locations_created'] ?? 0
+        );
+        if (!empty($result['errors'])) {
+            $summary .= ' ' . implode(' ', array_slice($result['errors'], 0, 3));
+        }
+
+        Session::addMessageAfterRedirect(
+            $summary,
+            true,
+            !empty($result['errors']) ? WARNING : INFO
+        );
+
+        Html::redirect($config_url);
+
+        exit;
+
+    }
+
+}
+
+
+
+Html::header(
+
+    __('Auchan Equipment - configuration', 'auchanequipment'),
+
+    $_SERVER['PHP_SELF'],
+
+    'config',
+
+    'plugins'
+
+);
+
+
+
+$monitored     = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
+
+$allCategories = PluginAuchanequipmentSncategory::getAllItilCategories();
+
+$lastImport    = $_SESSION['plugin_auchanequipment_last_import'] ?? null;
+
+$importResult  = is_array($lastImport) ? $lastImport : null;
+
+$activeEntityId   = PluginAuchanequipmentEntityhelper::resolveImportEntityId();
+$activeEntityName = PluginAuchanequipmentEntityhelper::getEntityDisplayName($activeEntityId);
+
+$configWarnings = [];
+
+if ($monitored === []) {
+
+    $configWarnings[] = __(
+
+        'Serial number validation is disabled until you select at least one category below.',
+
+        'auchanequipment'
+
+    );
+
+}
+
+if ($can_write && !$can_import) {
+
+    $configWarnings[] = __(
+
+        'You do not have permission to create computers; FAR CSV import is disabled.',
+
+        'auchanequipment'
+
+    );
+
+}
+
+if (!PluginAuchanequipmentMailhelper::isSmtpConfigured()) {
+
+    $configWarnings[] = sprintf(
+
+        __(
+            'SMTP is not configured in GLPI (Setup → Notifications → Email follow-ups). Manager notification emails are written to the log stub instead of being sent: %s',
+            'auchanequipment'
+        ),
+        PluginAuchanequipmentMailhelper::getLogStubPath()
+    );
+
+}
+
+
+
+echo '<div class="container-fluid pt-2 pb-3">';
+
+
+
+TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig', [
+
+    'can_write'          => $can_write,
+
+    'can_import'         => $can_import,
+
+    'service_card_action_url' => $config_url,
+
+    'repair_threshold'        => PluginAuchanequipmentPluginconfig::getRepairThresholdPercent(),
+
+    'service_card_csrf_token' => Session::getNewCSRFToken(),
+
+    'sn_action_url'      => $config_url,
+
+    'manager_action_url' => $config_url,
+
+    'import_action_url'  => $config_url,
+
+    'sn_csrf_token'      => Session::getNewCSRFToken(),
+
+    'manager_csrf_token' => Session::getNewCSRFToken(),
+
+    'import_csrf_token'  => Session::getNewCSRFToken(),
+
+    'monitored_ids'      => $monitored,
+
+    'all_categories'     => $allCategories,
+
+    'all_users'          => PluginAuchanequipmentCategorymanager::getActiveUsersWithEmail(),
+
+    'manager_rows'       => PluginAuchanequipmentCategorymanager::getMappingsForForm(),
+
+    'active_entity_id'   => $activeEntityId,
+    'active_entity_name' => $activeEntityName,
+    'far_csv_field_choices' => PluginAuchanequipmentFarcsvconfig::getComputerFieldChoices(),
+    'far_csv_mapping_rows'  => PluginAuchanequipmentFarcsvconfig::getMappingsForForm(),
+
+    'config_warnings'    => $configWarnings,
+
+    'smtp_configured'    => PluginAuchanequipmentMailhelper::isSmtpConfigured(),
+
+    'mail_log_stub_path' => PluginAuchanequipmentMailhelper::getLogStubPath(),
+
+    'import_result'      => $importResult,
+
+]);
+
+
+
+echo '</div>';
+
+
+
+Html::footer();
+
+

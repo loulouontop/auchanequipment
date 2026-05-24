@@ -1,0 +1,35 @@
+.auchanequipment-servicecard__kv th {
+    width: 38%;
+    font-weight: 600;
+}
+
+.auchanequipment-servicecard__tickets th {
+    white-space: nowrap;
+    font-size: 0.85rem;
+}
+
+.auchanequipment-servicecard__toolbar .btn {
+    white-space: nowrap;
+}
+
+.auchanequipment-servicecard__title {
+    font-size: 1.75rem;
+    letter-spacing: 0.02em;
+    color: #184d7a;
+}
+
+.auchanequipment-servicecard__datetime {
+    min-width: 12rem;
+}
+
+@media print {
+    .auchanequipment-servicecard__toolbar {
+        display: none !important;
+    }
+
+    .auchanequipment-servicecard .card {
+        break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+    }
+}

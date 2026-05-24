@@ -1,0 +1,11 @@
+#auchan_sn_block .input-group {
+    max-width: 32rem;
+}
+
+#auchan_sn_feedback .alert {
+    font-size: 0.95rem;
+}
+
+#auchan_sn_feedback {
+    max-width: 40rem;
+}

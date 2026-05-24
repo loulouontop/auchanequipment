@@ -1,38 +1,34 @@
 # Auchan Equipment Management (GLPI 11 plugin)
 
-Status: **Week 1 — empty installable skeleton**. No features yet. The only goal
-of this drop is to confirm the plugin installs, enables, disables and
-uninstalls cleanly on Auchan's environment.
+**Version 1.0.0** — equipment fields, ticket interventions, self-service serial validation, FAR CSV import, service card, manager notifications.
 
 ## Requirements
 
-- GLPI **11.0.2** or later (tested up to 11.9.x)
+- GLPI **11.0.0** or later (tested up to 11.9.x)
 - PHP **8.1+**
+- GLPI **Forms** for self-service flows
 
-## Install (UAT)
+## Documentation
 
-1. Copy this folder into `<glpi>/plugins/auchanequipment/`.
-2. Open *Setup → Plugins*.
-3. Click **Install** on the row "Auchan Equipment Management".
-4. Click **Enable** on the same row.
+| Guide | Audience |
+|-------|----------|
+| [Documentation index](docs/README.md) | Overview + UAT schedule |
+| [User guide](docs/user-guide.md) | Self-service / helpdesk **Forms** |
+| [Technician guide](docs/technician-guide.md) | Central interface: tickets, computers, service card |
+| [Administrator guide](docs/administrator-guide.md) | Install, configuration, CSV import |
+| [Technical architecture](docs/technical-architecture.md) | Developers |
 
-## What you should see (Week 1)
+## Install
 
-- The plugin appears in *Setup → Plugins*.
-- After install + enable, no error in *Setup → General → System*.
-- No new menu entry yet (this is expected — features start in Week 2).
+1. Copy this folder to `<glpi>/plugins/auchanequipment/`.
+2. *Setup → Plugins* → **Install** then **Enable**.
 
-## Uninstall
+## Configuration
 
-In *Setup → Plugins* click **Disable** then **Uninstall**.
+*Setup → Plugins → Auchan Equipment → Configure*
 
-## Versioning
+Sample CSV: [tools/sample_far_glpi.csv](tools/sample_far_glpi.csv)
 
-| Version | Date       | Scope                                                      |
-|---------|------------|------------------------------------------------------------|
-| 0.1.0   | Week 1     | Empty installable skeleton (no features)                   |
-| 0.2.0   | Week 2     | FAR import + equipment master + manual maintenance         |
-| 0.3.0   | Week 3     | Monitored categories + SN validation + registration request|
-| 0.4.0   | Week 4     | Closure costs + manager email notifications                |
-| 0.5.0   | Week 5     | Service card + threshold + PDF                             |
-| 1.0.0   | Week 6     | Stabilisation + handover                                   |
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md)

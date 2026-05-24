@@ -1,0 +1,9 @@
+#auchan-computer-fields,
+#auchan-ticket-fields {
+    width: 100%;
+}
+
+#auchan-labour-internal.d-none,
+#auchan-labour-external.d-none {
+    display: none !important;
+}

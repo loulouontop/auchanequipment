@@ -1,0 +1,457 @@
+<?php
+
+class PluginAuchanequipmentTicketintervention extends CommonDBTM
+{
+    public static $rightname = 'ticket';
+
+    public static function getTable($classname = null): string
+    {
+        return 'glpi_plugin_auchanequipment_ticketinterventions';
+    }
+
+    public static function deleteForTicket(Ticket $item): void
+    {
+        global $DB;
+
+        $ticketsId = (int) $item->getID();
+        if ($ticketsId <= 0 || !$DB->tableExists(self::getTable())) {
+            return;
+        }
+
+        $DB->delete(self::getTable(), ['tickets_id' => $ticketsId]);
+    }
+
+    public static function getForTicket(int $ticketsId): array
+    {
+        global $DB;
+
+        if ($ticketsId <= 0 || !$DB->tableExists(self::getTable())) {
+            return [];
+        }
+        $iter = $DB->request([
+            'FROM'  => self::getTable(),
+            'WHERE' => ['tickets_id' => $ticketsId],
+            'LIMIT' => 1,
+        ]);
+        foreach ($iter as $row) {
+            return $row;
+        }
+        return [];
+    }
+
+    public static function computeHourlyRate(float $labourCost, float $hours): float
+    {
+        if ($hours <= 0) {
+            return 0.0;
+        }
+        return round($labourCost / $hours, 2);
+    }
+
+    public static function computeTotal(array $data): float
+    {
+        $labourType = (string) ($data['labour_type'] ?? '');
+        $total = 0.0;
+        if ($labourType === 'internal') {
+            $total += (float) ($data['labour_cost'] ?? 0);
+        } elseif ($labourType === 'external') {
+            $total += (float) ($data['partner_cost'] ?? 0);
+            $total += (float) ($data['travel_cost'] ?? 0);
+        }
+        return round($total, 2);
+    }
+
+    public static function saveForTicket(int $ticketsId, array $post): bool
+    {
+        global $DB;
+
+        if ($ticketsId <= 0 || !$DB->tableExists(self::getTable())) {
+            return false;
+        }
+
+        $solutionId = (int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0);
+        $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
+        $warrantyId = (int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0);
+
+        $solutionType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
+            PluginAuchanequipmentSolutiontype::class,
+            $solutionId
+        );
+        $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
+            PluginAuchanequipmentLabourtype::class,
+            $labourId
+        );
+        $warrantyComment = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
+            PluginAuchanequipmentWarrantyanswer::class,
+            $warrantyId
+        );
+        $coveredByWarranty = ($warrantyComment === '1') ? 1 : (($warrantyComment === '0') ? 0 : 0);
+
+        $labourCost = (float) ($post['auchan_labour_cost'] ?? 0);
+        $labourHours = (float) ($post['auchan_labour_hours'] ?? 0);
+
+        $data = [
+            'tickets_id'          => $ticketsId,
+            'solution_type'       => $solutionType,
+            'labour_type'         => $labourType,
+            'parts_supplier'      => trim((string) ($post['auchan_parts_supplier'] ?? '')),
+            'parts_product_code'  => trim((string) ($post['auchan_parts_product_code'] ?? '')),
+            'labour_cost'         => $labourCost,
+            'labour_hours'        => $labourHours,
+            'labour_hourly_rate'  => self::computeHourlyRate($labourCost, $labourHours),
+            'partner_cost'        => (float) ($post['auchan_partner_cost'] ?? 0),
+            'partner_name'        => trim((string) ($post['auchan_partner_name'] ?? '')),
+            'partner_invoice_no'  => trim((string) ($post['auchan_partner_invoice_no'] ?? '')),
+            'travel_cost'         => (float) ($post['auchan_travel_cost'] ?? 0),
+            'travel_distance_km'  => (float) ($post['auchan_travel_distance_km'] ?? 0),
+            'covered_by_warranty' => $coveredByWarranty,
+        ];
+        $data['total_cost'] = self::computeTotal($data);
+
+        $existing = self::getForTicket($ticketsId);
+        $obj = new self();
+        if ($existing !== []) {
+            $data['id'] = (int) $existing['id'];
+            return (bool) $obj->update($data);
+        }
+        return (bool) $obj->add($data);
+    }
+
+    /**
+     * Merge saved intervention values when the close action does not resubmit plugin fields.
+     *
+     * @param array<string, mixed> $post
+     * @return array<string, mixed>
+     */
+    public static function mergeSavedInterventionForValidation(int $ticketsId, array $post): array
+    {
+        if ($ticketsId <= 0) {
+            return $post;
+        }
+
+        return array_merge(self::buildPostFromSavedIntervention($ticketsId), $post);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function buildPostFromSavedIntervention(int $ticketsId): array
+    {
+        $row = self::getForTicket($ticketsId);
+        if ($row === []) {
+            return [];
+        }
+
+        $get = static fn(string $k): string => isset($row[$k]) ? (string) $row[$k] : '';
+
+        $post = [];
+
+        $solutionId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentSolutiontype::class,
+            $get('solution_type')
+        );
+        if ($solutionId > 0) {
+            $post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] = $solutionId;
+        }
+
+        $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentLabourtype::class,
+            $get('labour_type')
+        );
+        if ($labourId > 0) {
+            $post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] = $labourId;
+        }
+
+        $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentWarrantyanswer::class,
+            isset($row['covered_by_warranty']) ? (string) (int) $row['covered_by_warranty'] : ''
+        );
+        if ($warrantyId > 0) {
+            $post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] = $warrantyId;
+        }
+
+        foreach ([
+            'auchan_parts_supplier'     => 'parts_supplier',
+            'auchan_parts_product_code' => 'parts_product_code',
+            'auchan_labour_cost'        => 'labour_cost',
+            'auchan_labour_hours'       => 'labour_hours',
+            'auchan_partner_cost'       => 'partner_cost',
+            'auchan_partner_name'       => 'partner_name',
+            'auchan_partner_invoice_no' => 'partner_invoice_no',
+            'auchan_travel_cost'        => 'travel_cost',
+            'auchan_travel_distance_km' => 'travel_distance_km',
+        ] as $postKey => $rowKey) {
+            $value = $get($rowKey);
+            if ($value !== '') {
+                $post[$postKey] = $value;
+            }
+        }
+
+        return $post;
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    public static function validatePostForClosure(array $post)
+    {
+        $errors = [];
+
+        if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
+            $errors[] = __('Solution type is mandatory when closing the ticket.', 'auchanequipment');
+        }
+
+        $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
+        if ($labourId <= 0) {
+            $errors[] = __('Labour type is mandatory when closing the ticket.', 'auchanequipment');
+        } else {
+            $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
+                PluginAuchanequipmentLabourtype::class,
+                $labourId
+            );
+            if ($labourType === 'internal') {
+                if (trim((string) ($post['auchan_labour_cost'] ?? '')) === '') {
+                    $errors[] = __('Internal labour cost is mandatory when closing the ticket.', 'auchanequipment');
+                }
+                if (trim((string) ($post['auchan_labour_hours'] ?? '')) === '') {
+                    $errors[] = __('Hours worked is mandatory when closing the ticket.', 'auchanequipment');
+                }
+            } elseif ($labourType === 'external') {
+                if (trim((string) ($post['auchan_partner_cost'] ?? '')) === '') {
+                    $errors[] = __('External partner cost is mandatory when closing the ticket.', 'auchanequipment');
+                }
+                if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) <= 0) {
+                    $errors[] = __('Covered by warranty is mandatory when closing the ticket.', 'auchanequipment');
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            foreach ($errors as $msg) {
+                Session::addMessageAfterRedirect($msg, false, ERROR);
+            }
+            return false;
+        }
+        return $post;
+    }
+
+    public static function hasAuchanPostData(array $post): bool
+    {
+        foreach (array_keys($post) as $key) {
+            if (str_starts_with((string) $key, 'auchan_')) {
+                return true;
+            }
+        }
+
+        foreach ([
+            PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME,
+            PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
+            PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
+        ] as $name) {
+            if (array_key_exists($name, $post)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function showOnTicketForm(Ticket $ticket, bool $canedit): void
+    {
+        $row = self::getForTicket((int) $ticket->getID());
+        $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
+
+        $labourType = $get('labour_type', '');
+        $totalCost = (float) ($row['total_cost'] ?? 0);
+        if ($totalCost <= 0 && $row !== []) {
+            $totalCost = self::computeTotal($row);
+        }
+
+        $solutionId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentSolutiontype::class,
+            $get('solution_type')
+        );
+        $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentLabourtype::class,
+            $labourType
+        );
+        $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+            PluginAuchanequipmentWarrantyanswer::class,
+            isset($row['covered_by_warranty']) ? (string) (int) $row['covered_by_warranty'] : ''
+        );
+
+        $internalClass = 'auchan-labour-internal w-100';
+        if ($labourType !== 'internal') {
+            $internalClass .= ' d-none';
+        }
+        $externalClass = 'auchan-labour-external w-100';
+        if ($labourType !== 'external') {
+            $externalClass .= ' d-none';
+        }
+
+        echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
+
+        PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
+
+        $solution = PluginAuchanequipmentFormui::renderManagedDropdown(
+            PluginAuchanequipmentSolutiontype::class,
+            PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME,
+            $solutionId,
+            $canedit
+        );
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Solution type', 'auchanequipment'),
+            $solution['html'],
+            ['field_id' => $solution['field_id']]
+        );
+
+        $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
+            PluginAuchanequipmentLabourtype::class,
+            PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
+            $labourId,
+            $canedit
+        );
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Labour type', 'auchanequipment'),
+            $labour['html'],
+            ['field_id' => $labour['field_id']]
+        );
+
+        $labourMapJson = json_encode(PluginAuchanequipmentFormui::getLabourTypeCodeMap());
+        echo Html::scriptBlock(
+            'window.AUCHAN_LABOUR_CODES = ' . $labourMapJson . ';'
+            . <<<'JS'
+
+(function ($) {
+    function applyAuchanLabourVisibility() {
+        $('#auchan-ticket-fields').each(function () {
+            const $scope = $(this);
+            const id = $scope.find('select[name="auchan_labourtypes_id"]').val();
+            const code = window.AUCHAN_LABOUR_CODES && window.AUCHAN_LABOUR_CODES[id] ? window.AUCHAN_LABOUR_CODES[id] : '';
+            $scope.find('#auchan-labour-internal').toggleClass('d-none', code !== 'internal');
+            $scope.find('#auchan-labour-external').toggleClass('d-none', code !== 'external');
+        });
+    }
+    $(document).on(
+        'change select2:select select2:clear select2:unselect',
+        '#auchan-ticket-fields select[name="auchan_labourtypes_id"]',
+        applyAuchanLabourVisibility
+    );
+    $(function () { applyAuchanLabourVisibility(); });
+})(jQuery);
+JS
+        );
+
+        echo '<div id="auchan-labour-internal" class="' . htmlescape($internalClass) . '">';
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Supplier', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderTextInput('auchan_parts_supplier', $get('parts_supplier'), $canedit)
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Product code', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderTextInput('auchan_parts_product_code', $get('parts_product_code'), $canedit)
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Internal labour cost', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_labour_cost',
+                $get('labour_cost'),
+                $canedit,
+                ['id' => 'auchan_labour_cost']
+            )
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Hours worked', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_labour_hours',
+                $get('labour_hours'),
+                $canedit,
+                ['id' => 'auchan_labour_hours', 'step' => '0.25']
+            )
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Hourly rate', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_labour_hourly_rate',
+                $get('labour_hourly_rate'),
+                false,
+                ['id' => 'auchan_labour_hourly_rate', 'readonly' => true]
+            )
+        );
+
+        echo '</div>';
+
+        echo '<div id="auchan-labour-external" class="' . htmlescape($externalClass) . '">';
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('External partner cost', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_partner_cost',
+                $get('partner_cost'),
+                $canedit,
+                ['id' => 'auchan_partner_cost']
+            )
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Partner name', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderTextInput('auchan_partner_name', $get('partner_name'), $canedit)
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Invoice number', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderTextInput('auchan_partner_invoice_no', $get('partner_invoice_no'), $canedit)
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Travel cost', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_travel_cost',
+                $get('travel_cost'),
+                $canedit,
+                ['id' => 'auchan_travel_cost']
+            )
+        );
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Distance (km)', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_travel_distance_km',
+                $get('travel_distance_km'),
+                $canedit,
+                ['step' => '0.1']
+            )
+        );
+
+        $warranty = PluginAuchanequipmentFormui::renderManagedDropdown(
+            PluginAuchanequipmentWarrantyanswer::class,
+            PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
+            $warrantyId,
+            $canedit
+        );
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Covered by warranty', 'auchanequipment'),
+            $warranty['html'],
+            ['field_id' => $warranty['field_id']]
+        );
+
+        echo '</div>';
+
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Total cost', 'auchanequipment'),
+            PluginAuchanequipmentFormui::renderNumberInput(
+                'auchan_total_cost',
+                $totalCost > 0 ? (string) $totalCost : '',
+                false,
+                ['id' => 'auchan_total_cost', 'readonly' => true]
+            )
+        );
+
+        PluginAuchanequipmentFormui::closeFieldsContainer();
+        echo '</div>';
+    }
+}

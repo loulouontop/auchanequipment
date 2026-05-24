@@ -1,0 +1,151 @@
+{# Service card tab on Computer - screen layout aligned with Word export #}
+{% set eq = card.computer %}
+
+<div class="auchanequipment-servicecard" id="auchan-servicecard">
+    <h2 class="text-center fw-bold mb-4 auchanequipment-servicecard__title">
+        {{ __('Service card', 'auchanequipment') }}
+    </h2>
+
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3 auchanequipment-servicecard__toolbar">
+        <a href="{{ export_url }}" class="btn btn-primary">
+            <i class="ti ti-file-type-pdf me-1"></i>{{ __('Generate document', 'auchanequipment') }}
+        </a>
+        {% if download_url %}
+            <a href="{{ download_url }}" class="btn btn-outline-primary">
+                <i class="ti ti-download me-1"></i>{{ __('Download latest', 'auchanequipment') }}
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header fw-semibold">{{ __('Equipment', 'auchanequipment') }}</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-striped mb-0 auchanequipment-servicecard__kv">
+                        <tbody>
+                            <tr>
+                                <th>{{ __('Serial number', 'auchanequipment') }}</th>
+                                <td>{{ eq.serial }}</td>
+                            </tr>
+                            <tr><th>{{ __('Name', 'auchanequipment') }}</th><td>{{ eq.name }}</td></tr>
+                            <tr><th>{{ __('Type', 'auchanequipment') }}</th><td>{{ eq.type }}</td></tr>
+                            <tr><th>{{ __('Model', 'auchanequipment') }}</th><td>{{ eq.model }}</td></tr>
+                            <tr><th>{{ __('Manufacturer', 'auchanequipment') }}</th><td>{{ eq.manufacturer }}</td></tr>
+                            <tr>
+                                <th>{{ __('Location', 'auchanequipment') }}</th>
+                                <td>{{ eq.location }}</td>
+                            </tr>
+                            <tr><th>{{ __('Status', 'auchanequipment') }}</th><td>{{ eq.state }}</td></tr>
+                            <tr><th>{{ __('Acquisition date', 'auchanequipment') }}</th><td>{{ eq.acquisition_date }}</td></tr>
+                            <tr><th>{{ __('Acquisition price', 'auchanequipment') }}</th><td>{{ eq.acquisition_price|number_format(2, '.', ',') }} RON</td></tr>
+                            <tr><th>{{ __('Warranty expiry', 'auchanequipment') }}</th><td>{{ eq.warranty_expiry }}</td></tr>
+                            {% if eq.comment %}
+                                <tr><th>{{ __('Comment', 'auchanequipment') }}</th><td>{{ eq.comment }}</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header fw-semibold">{{ __('Repair cost summary', 'auchanequipment') }}</div>
+                <div class="card-body">
+                    <div class="alert {{ card.over_threshold ? 'alert-danger' : 'alert-success' }} mb-3">
+                        <div class="d-flex align-items-start gap-2">
+                            {% if card.over_threshold %}
+                                <i class="ti ti-alert-triangle fs-3 flex-shrink-0"></i>
+                            {% else %}
+                                <i class="ti ti-circle-check fs-3 flex-shrink-0"></i>
+                            {% endif %}
+                            <div>
+                                <div class="fw-bold fs-5">{{ card.total_cost|number_format(2, '.', ',') }} RON</div>
+                                <div>
+                                    {{ card.ratio_percent }}% {{ __('of acquisition price', 'auchanequipment') }}
+                                    ({{ __('threshold', 'auchanequipment') }}: {{ card.threshold }}%)
+                                </div>
+                                {% if card.over_threshold %}
+                                    <div class="mt-2">{{ __('Repair costs exceed the configured replacement threshold. Consider replacing this equipment.', 'auchanequipment') }}</div>
+                                {% else %}
+                                    <div class="mt-2">{{ __('Within the configured maintenance threshold.', 'auchanequipment') }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <p class="mb-0 small text-muted">
+                        {{ __('Tickets linked to this computer', 'auchanequipment') }}: <strong>{{ card.ticket_count }}</strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-header fw-semibold">{{ __('Associated tickets', 'auchanequipment') }}</div>
+        <div class="card-body p-0">
+            {% if card.tickets is empty %}
+                <p class="p-3 mb-0 text-muted">{{ __('No tickets linked to this equipment.', 'auchanequipment') }}</p>
+            {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0 auchanequipment-servicecard__tickets">
+                        <thead>
+                            <tr>
+                                <th>{{ __('ID', 'auchanequipment') }}</th>
+                                <th>{{ __('Title', 'auchanequipment') }}</th>
+                                <th>{{ __('Category', 'auchanequipment') }}</th>
+                                <th>{{ __('Status', 'auchanequipment') }}</th>
+                                <th>{{ __('Opened', 'auchanequipment') }}</th>
+                                <th>{{ __('Solved', 'auchanequipment') }}</th>
+                                <th class="text-end">{{ __('Cost (RON)', 'auchanequipment') }}</th>
+                                <th>{{ __('Warranty', 'auchanequipment') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in card.tickets %}
+                                <tr>
+                                    <td><a href="{{ t.url }}">{{ t.id }}</a></td>
+                                    <td>{{ t.name }}</td>
+                                    <td>{{ t.category }}</td>
+                                    <td>{{ t.status_label }}</td>
+                                    <td>{% if t.date %}{{ t.date|slice(0, 10) }}{% endif %}</td>
+                                    <td>{% if t.solvedate %}{{ t.solvedate|slice(0, 10) }}{% else %}-{% endif %}</td>
+                                    <td class="text-end">{{ t.total_cost|number_format(2, '.', ',') }}</td>
+                                    <td>{{ t.covered_by_warranty ? __('Yes') : __('No') }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-light fw-semibold">
+                                <td colspan="6" class="text-end">{{ __('Total repair cost', 'auchanequipment') }}</td>
+                                <td class="text-end">{{ card.total_cost|number_format(2, '.', ',') }}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if documents is not empty %}
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">{{ __('Generated documents', 'auchanequipment') }}</div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for doc in documents %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <span>
+                                <a href="{{ doc.url }}">{{ doc.name }}</a>
+                                <a href="{{ doc.download_url }}" class="btn btn-sm btn-outline-secondary ms-2" title="{{ __('Download', 'auchanequipment') }}">
+                                    <i class="ti ti-download"></i>
+                                </a>
+                            </span>
+                            <span class="text-muted small">{{ doc.date }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    {% endif %}
+</div>
