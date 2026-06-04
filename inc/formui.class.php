@@ -11,7 +11,18 @@ class PluginAuchanequipmentFormui
     public const LABOURTYPE_FIELD_NAME       = 'auchan_labourtypes_id';
     public const WARRANTYANSWER_FIELD_NAME   = 'auchan_warrantyanswers_id';
 
-    public static function shouldShowComputerForm(Computer $item): bool
+    /** @return list<string> */
+    public static function getSupportedAssetItemtypes(): array
+    {
+        return PluginAuchanequipmentComputerfield::getSupportedItemtypes();
+    }
+
+    public static function isSupportedAsset(CommonDBTM $item): bool
+    {
+        return PluginAuchanequipmentComputerfield::isSupportedItemtype($item::getType());
+    }
+
+    public static function shouldShowAssetForm(CommonDBTM $item): bool
     {
         if (!Session::getLoginUserID()) {
             return false;
@@ -19,18 +30,26 @@ class PluginAuchanequipmentFormui
         if (Session::getCurrentInterface() !== 'central') {
             return false;
         }
-        if ($item->isNewItem()) {
-            return Computer::canCreate();
+        if (!self::isSupportedAsset($item)) {
+            return false;
         }
+        $class = $item::getType();
+        if ($item->isNewItem()) {
+            return $class::canCreate();
+        }
+
         return $item->canViewItem();
+    }
+
+    /** @deprecated Use shouldShowAssetForm() */
+    public static function shouldShowComputerForm(Computer $item): bool
+    {
+        return self::shouldShowAssetForm($item);
     }
 
     public static function canAccessTicketForm(Ticket $item): bool
     {
         if (!Session::getLoginUserID()) {
-            return false;
-        }
-        if (Session::getCurrentInterface() !== 'central') {
             return false;
         }
         if ($item->isNewItem()) {

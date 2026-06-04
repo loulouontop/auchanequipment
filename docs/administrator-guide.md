@@ -1,4 +1,4 @@
-# Auchan Equipment Management — Administrator guide
+# Auchan Equipment Management - Administrator guide
 
 For **GLPI administrators**: installation, plugin configuration, CSV import, integrations, and troubleshooting.
 
@@ -8,7 +8,7 @@ For **GLPI administrators**: installation, plugin configuration, CSV import, int
 | Technicians | [Technician guide](technician-guide.md) |
 | Developers | [Technical architecture](technical-architecture.md) |
 
-**Version:** 1.0.0 · **GLPI:** 11.0.0 – 11.9.x · **PHP:** 8.1+
+**Version:** 1.0.0 · **GLPI:** 11.0.0 - 11.9.x · **PHP:** 8.1+
 
 ---
 
@@ -19,15 +19,15 @@ For **GLPI administrators**: installation, plugin configuration, CSV import, int
 1. Copy `auchanequipment` to `<glpi>/plugins/auchanequipment/`.
 2. *Setup → Plugins* → **Install** then **Enable** on *Auchan Equipment Management*.
 
-`install/install.sql` creates tables and seeds default dropdowns (solution type, labour type, warranty yes/no).
+`install/install.sql` creates tables and seeds default dropdowns. On enable, existing databases are migrated automatically (`itemtype` + `items_id` on asset extension table).
 
 ### 1.2 Upgrade
 
-Replace files → *Disable* → *Enable* plugin (or your change process). Tables auto-create on load if missing.
+Replace files → *Disable* → *Enable* plugin (or your change process). Schema migration runs on load if needed.
 
 ### 1.3 Uninstall
 
-*Disable* → *Uninstall* — drops plugin tables. **GLPI computers and tickets are kept.**
+*Disable* → *Uninstall* — drops plugin tables. **GLPI assets and tickets are kept.**
 
 ### 1.4 Requirements
 
@@ -36,7 +36,8 @@ Replace files → *Disable* → *Enable* plugin (or your change process). Tables
 | GLPI | 11.0.0+ |
 | PHP | 8.1+ |
 | SMTP | Recommended for manager notifications |
-| GLPI Forms | Required for self-service serial validation flow |
+
+**Note:** Serial validation uses the **standard ticket create** form (including self-service profiles with **advanced ticket creation**). GLPI Form builder integration is **not** used.
 
 ---
 
@@ -46,8 +47,8 @@ Replace files → *Disable* → *Enable* plugin (or your change process). Tables
 |--------|------------|
 | Open **Configure** | `config` READ |
 | Save settings / mappings | `config` UPDATE |
-| FAR CSV import | `computer` CREATE |
-| Computer plugin fields | `computer` UPDATE |
+| FAR CSV import | CREATE on selected **asset type** (e.g. `computer`, `monitor`, …) |
+| Asset plugin fields | UPDATE on each asset type |
 | Ticket interventions | `ticket` UPDATE |
 
 **Configure:** *Setup → Plugins → Auchan Equipment → Configure* (wrench), or *Setup → Configuration → Auchan Equipment*.
@@ -60,25 +61,20 @@ Replace files → *Disable* → *Enable* plugin (or your change process). Tables
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
-| **Replacement threshold (%)** | 30 | Alert when repair cost ÷ acquisition price × 100 ≥ threshold |
+| **Replacement threshold (%)** | 30 | Alert when repair cost ÷ acquisition price × 100 ≥ threshold (computers) |
 
 ### 3.2 Categories — serial number check
 
 Check categories where:
 
-- Self-service **form** validates serial (monitored categories).
-- Central ticket **intervention** block is in scope.
+- **Serial number** is required on **ticket create** (monitored categories).
+- Central ticket **intervention** block applies.
 
 **At least one** category should be checked in production, or SN validation is disabled (warning on config page).
 
 ### 3.3 Manager email notifications
 
-Map **Category** → **Manager (GLPI user)**.
-
-- Email sent on **ticket creation** for that category.
-- User must have an email on their profile.
-- Requires GLPI **SMTP** (not PHP `mail()` only). Otherwise messages go to stub log: `files/_log/plugin_auchanequipment_manager_mail.log`
-- Each category only once across rows (UI prevents duplicates).
+Map **Category** → **Manager (GLPI user)**. Email on ticket creation; requires SMTP.
 
 ### 3.4 FAR CSV import
 
@@ -92,76 +88,72 @@ Shows created/updated/skipped counts and line errors from the latest import.
 
 ## 4. FAR CSV import
 
-### 4.1 Entity
+### 4.1 Asset type
 
-Import uses the **active GLPI entity** in session (entity **0** is valid). On the config page, entity is resolved from session, user default, or profile.
+Choose **Asset type** before mapping columns: Computer, Monitor, Printer, Phone, Network equipment, or Peripheral. Mappings and import apply to that type only.
 
-Advise importers to select the correct entity (top right) before import.
+### 4.2 Entity
 
-### 4.2 File format
+Import uses the **active GLPI entity** in session (entity **0** is valid). Advise importers to select the correct entity before import.
+
+### 4.3 File format
 
 - Header row required; comma or semicolon (auto-detected); UTF-8 with optional BOM.
-- Sample: `tools/sample_far_glpi.csv`
+- Sample: `tools/sample_far_glpi.csv` (computer-oriented example; adapt headers for other types).
 
-### 4.3 Default column mapping
+### 4.4 Default column mapping (computers)
 
 | CSV column (example) | Maps to |
 |----------------------|---------|
 | Magazin | Location (store) |
 | Locatie in magazin | Location (position in store) |
-| Serial number | Computer serial |
-| Model cantar | Computer model |
+| Serial number | Asset serial |
+| Model cantar | Model |
 | OBS | Comments |
 
 **Required in mapping:** serial, store, position, model.
 
-### 4.4 Behaviour
+### 4.5 Behaviour
 
 | Rule | Result |
 |------|--------|
 | Same serial + entity | Update |
 | New serial | Create (name = serial by default) |
+| **Duplicate serial in same file** | **All rows with that serial skipped** + one error per serial |
 | Missing store/position/model/serial | Skip + error line |
 | Locations | Auto-create store and child `Store > Position` |
 | Models | Auto-create if missing |
 
 **Save mappings** before or during import (mappings saved on Import click).
 
-### 4.5 Computer field mapping
+### 4.6 Asset field mapping
 
-Admins can map extra CSV columns to GLPI computer fields and plugin fields (acquisition date, price, warranty, position, etc.) via **Add mapping**.
+Map extra CSV columns to GLPI asset fields and plugin fields (acquisition date, price, warranty, position, etc.) via **Add mapping**. Plugin fields are available for **all** supported asset types in import.
 
 ---
 
 ## 5. Plugin dropdowns
 
-Maintain under GLPI **Setup** (plugin-registered dropdowns):
-
 | Dropdown | Purpose |
 |----------|---------|
-| **Position** | Computer position in store |
+| **Position** | Asset position in store |
 | **Solution type** | Ticket intervention |
-| **Labour type** | `internal` / `external` (do not break `comment` codes) |
+| **Labour type** | `internal` / `external` (keep `comment` codes) |
 | **Warranty answer** | Yes / No for covered by warranty |
-
-Defaults seeded on install.
 
 ---
 
-## 6. GLPI Form integration
+## 6. Ticket serial number (no Form builder)
 
-Edit `inc/formconfig.class.php` when the production form changes:
+| Item | Detail |
+|------|--------|
+| UI | `pre_item_form` — serial field at top of **new ticket** |
+| Script | `js/ticket-sn.js` — show/hide by category |
+| Server | `Tickethook::preTicketAdd` — mandatory SN + lookup for monitored categories |
+| Link | `Tickethook::postTicketAdd` — Item_Ticket + equipment follow-up |
+| Status | `Computerstatus` — Under Repair / In Service by category |
 
-| Constant | Purpose |
-|----------|---------|
-| `REPORT_FORM_ID` | Self-service report form ID |
-| `SN_QUESTION_ID` | Serial number question (`answers_X`) |
-| `CATEGORY_QUESTION_ID` | Category question (0 = ticket category only) |
-| `ASSET_QUESTION_ID` | Asset question |
-
-Client script: `js/form-sn.js` (also under `public/js/`) — validates serial on form submit for monitored categories.
-
-**Computer status:** *Under Repair* on form/link; *In Service* on ticket close (state names in `glpi_states`).
+**Computer status** state names in `glpi_states`: **Under Repair**, **In Service**.
 
 ---
 
@@ -169,9 +161,9 @@ Client script: `js/form-sn.js` (also under `public/js/`) — validates serial on
 
 | Table | Role |
 |-------|------|
-| `glpi_plugin_auchanequipment_computerfields` | 1:1 computer extension |
+| `glpi_plugin_auchanequipment_computerfields` | 1:1 asset extension (`itemtype` + `items_id`, unique) |
 | `glpi_plugin_auchanequipment_ticketinterventions` | 1:1 ticket costs |
-| `glpi_plugin_auchanequipment_pluginconfig` | Settings + CSV mappings JSON |
+| `glpi_plugin_auchanequipment_pluginconfig` | Settings + CSV mappings JSON + `far_csv_asset_type` |
 | `glpi_plugin_auchanequipment_sncategories` | Monitored categories |
 | `glpi_plugin_auchanequipment_categorymanagers` | Category → manager |
 | `glpi_plugin_auchanequipment_positions` | Positions |
@@ -179,7 +171,9 @@ Client script: `js/form-sn.js` (also under `public/js/`) — validates serial on
 | `glpi_plugin_auchanequipment_labourtypes` | Labour types |
 | `glpi_plugin_auchanequipment_warrantyanswers` | Warranty yes/no |
 
-Plugin rows are **deleted** with computer/ticket (not FK set to 0).
+Legacy column `computers_id` may remain on upgraded installs; new data uses `itemtype` / `items_id`.
+
+Plugin rows are **deleted** with asset/ticket (not FK set to 0).
 
 ---
 
@@ -196,26 +190,29 @@ Plugin rows are **deleted** with computer/ticket (not FK set to 0).
 
 | Symptom | Check |
 |---------|--------|
-| Import all zeros | Mappings vs CSV headers; entity; errors on config page |
-| Form serial always fails | Category monitored? Serial in correct entity? `formconfig` IDs |
-| Intervention not shown | Category in monitored list; central interface |
+| Plugin fails to enable | PHP error log; schema migration (`ensureSchema`) |
+| Import all zeros | Mappings vs headers; asset type; entity; errors on config page |
+| Duplicate serial in CSV | Fix file — all duplicate rows are skipped |
+| Ticket SN always fails | Category monitored? Serial in correct entity? |
+| Asset errors when saving **ticket** | Should not happen — report if acquisition/position errors appear on ticket create only |
+| Intervention not shown | Category in monitored list |
 | Close ticket blocked | Intervention mandatory fields |
-| No manager email | SMTP; mapping; user email; stub log |
+| No manager email | SMTP; mapping; user email |
 | PDF no banner | `templates/servicecard-banner.jpeg` |
-| Delete computer error | Plugin 1.0.0+ (delete hooks, empty `getDatabaseRelations`) |
+| Asset fields missing | Asset type supported? Central interface? |
 
 ---
 
 ## 10. UAT handover
 
-Use [docs/README.md](README.md) testing schedule: users test this week, report next week for corrections.
+Use [docs/README.md](README.md) testing schedule.
 
 Handover checklist:
 
 - [ ] Plugin 1.0.0 enabled on GLPI 11
 - [ ] Monitored categories configured
+- [ ] Self-service profile uses advanced ticket creation (if applicable)
 - [ ] Manager mappings + SMTP tested
-- [ ] FAR mappings tested with sample CSV
-- [ ] `formconfig.class.php` matches production form
+- [ ] FAR mappings tested per asset type
 - [ ] Positions populated
-- [ ] User + technician guides shared with stores and IT
+- [ ] User + technician guides shared

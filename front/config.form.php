@@ -34,7 +34,9 @@ Session::checkRight('config', READ);
 
 $can_write   = Session::haveRight('config', UPDATE);
 
-$can_import  = Session::haveRight('computer', CREATE);
+$can_import  = PluginAuchanequipmentFarcsvconfig::canImportAssetType(
+    PluginAuchanequipmentFarcsvconfig::getAssetType()
+);
 
 $config_url  = $CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/config.form.php';
 
@@ -110,7 +112,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rows = isset($_POST['far_csv_mappings']) && is_array($_POST['far_csv_mappings'])
             ? $_POST['far_csv_mappings']
             : [];
-        PluginAuchanequipmentFarcsvconfig::saveMappingsFromPost($rows);
+        $assetType = (string) ($_POST['far_csv_asset_type'] ?? PluginAuchanequipmentFarcsvconfig::DEFAULT_ASSET_TYPE);
+        PluginAuchanequipmentFarcsvconfig::saveImportSettingsFromPost($rows, $assetType);
         Session::addMessageAfterRedirect(
             __('FAR CSV field mappings saved.', 'auchanequipment'),
             true,
@@ -122,10 +125,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['import_far'])) {
         if (isset($_POST['far_csv_mappings']) && is_array($_POST['far_csv_mappings'])) {
-            PluginAuchanequipmentFarcsvconfig::saveMappingsFromPost($_POST['far_csv_mappings']);
+            $assetType = (string) ($_POST['far_csv_asset_type'] ?? PluginAuchanequipmentFarcsvconfig::DEFAULT_ASSET_TYPE);
+            PluginAuchanequipmentFarcsvconfig::saveImportSettingsFromPost($_POST['far_csv_mappings'], $assetType);
         }
 
-        if (!$can_import) {
+        $importAssetType = PluginAuchanequipmentFarcsvconfig::getAssetType();
+        if (!PluginAuchanequipmentFarcsvconfig::canImportAssetType($importAssetType)) {
             Html::displayRightError();
             exit;
         }
@@ -222,15 +227,11 @@ if ($monitored === []) {
 }
 
 if ($can_write && !$can_import) {
-
-    $configWarnings[] = __(
-
-        'You do not have permission to create computers; FAR CSV import is disabled.',
-
-        'auchanequipment'
-
+    $configWarnings[] = sprintf(
+        __('You do not have permission to create %s assets; FAR CSV import is disabled.', 'auchanequipment'),
+        PluginAuchanequipmentFarcsvconfig::getAssetTypeChoices()[PluginAuchanequipmentFarcsvconfig::getAssetType()]
+            ?? PluginAuchanequipmentFarcsvconfig::getAssetType()
     );
-
 }
 
 if (!PluginAuchanequipmentMailhelper::isSmtpConfigured()) {
@@ -286,8 +287,11 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
 
     'active_entity_id'   => $activeEntityId,
     'active_entity_name' => $activeEntityName,
-    'far_csv_field_choices' => PluginAuchanequipmentFarcsvconfig::getComputerFieldChoices(),
-    'far_csv_mapping_rows'  => PluginAuchanequipmentFarcsvconfig::getMappingsForForm(),
+    'far_csv_asset_type'        => PluginAuchanequipmentFarcsvconfig::getAssetType(),
+    'far_csv_asset_type_choices'=> PluginAuchanequipmentFarcsvconfig::getAssetTypeChoices(),
+    'far_csv_field_choices'     => PluginAuchanequipmentFarcsvconfig::getAssetFieldChoices(),
+    'far_csv_choices_by_type'   => PluginAuchanequipmentFarcsvconfig::getAllAssetFieldChoices(),
+    'far_csv_mapping_rows'      => PluginAuchanequipmentFarcsvconfig::getMappingsForForm(),
 
     'config_warnings'    => $configWarnings,
 

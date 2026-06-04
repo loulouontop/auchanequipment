@@ -4,19 +4,125 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 {
     public static $rightname = 'computer';
 
+    /** @var list<string> */
+    public const ASSET_FIELD_POST_KEYS = [
+        'auchan_acquisition_date',
+        'auchan_acquisition_price',
+        'auchan_warranty_months',
+        'auchan_position_id',
+    ];
+
+    /** @var list<string> */
+    private const SUPPORTED_ITEMTYPES = [
+        'Computer',
+        'Monitor',
+        'Printer',
+        'Phone',
+        'NetworkEquipment',
+        'Peripheral',
+    ];
+
+    public static function getSupportedItemtypes(): array
+    {
+        return self::SUPPORTED_ITEMTYPES;
+    }
+
+    public static function isSupportedItemtype(string $itemtype): bool
+    {
+        return in_array($itemtype, self::SUPPORTED_ITEMTYPES, true);
+    }
+
     public static function getTable($classname = null): string
     {
         return 'glpi_plugin_auchanequipment_computerfields';
     }
 
-    public static function hasAuchanPostData(array $post): bool
+    public static function ensureSchema(): void
     {
-        foreach (array_keys($post) as $key) {
-            if (str_starts_with((string) $key, 'auchan_')) {
+        global $DB;
+
+        $table = self::getTable();
+        if (!$DB->tableExists($table)) {
+            return;
+        }
+
+        if (!$DB->fieldExists($table, 'itemtype')) {
+            $DB->doQuery(
+                "ALTER TABLE `$table` ADD `itemtype` VARCHAR(100) NOT NULL DEFAULT 'Computer' AFTER `id`"
+            );
+        }
+        if (!$DB->fieldExists($table, 'items_id')) {
+            $DB->doQuery(
+                "ALTER TABLE `$table` ADD `items_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `itemtype`"
+            );
+        }
+
+        if ($DB->fieldExists($table, 'computers_id')) {
+            $DB->doQuery(
+                "UPDATE `$table` SET `itemtype` = 'Computer', `items_id` = `computers_id`"
+                . " WHERE (`items_id` = 0 OR `items_id` IS NULL) AND `computers_id` > 0"
+            );
+        }
+
+        if (self::tableIndexExists($table, 'computers_id')) {
+            $DB->doQuery("ALTER TABLE `$table` DROP INDEX `computers_id`");
+        }
+        if (!self::tableIndexExists($table, 'asset_uniq')) {
+            $DB->doQuery(
+                "ALTER TABLE `$table` ADD UNIQUE KEY `asset_uniq` (`itemtype`, `items_id`)"
+            );
+        }
+    }
+
+    private static function tableIndexExists(string $table, string $indexName): bool
+    {
+        global $DB;
+
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $table)
+            || !preg_match('/^[a-zA-Z0-9_]+$/', $indexName)) {
+            return false;
+        }
+
+        $result = $DB->doQuery("SHOW INDEX FROM `$table` WHERE Key_name = '$indexName'");
+        if ($result === false) {
+            return false;
+        }
+
+        if ($result instanceof mysqli_result) {
+            $exists = $result->num_rows > 0;
+            $result->free();
+
+            return $exists;
+        }
+
+        if (is_object($result) && method_exists($result, 'num_rows')) {
+            return $result->num_rows() > 0;
+        }
+
+        return false;
+    }
+
+    public static function hasAssetFieldPostData(array $post): bool
+    {
+        foreach (self::ASSET_FIELD_POST_KEYS as $key) {
+            if (array_key_exists($key, $post)) {
                 return true;
             }
         }
+        foreach (array_keys($post) as $key) {
+            $key = (string) $key;
+            if (str_starts_with($key, '_date_auchan_acquisition')) {
+                return true;
+            }
+        }
+
         return false;
+    }
+
+    /** @deprecated Use hasAssetFieldPostData() */
+    public static function hasAuchanPostData(array $post): bool
+    {
+        return self::hasAssetFieldPostData($post);
     }
 
     /**
@@ -127,7 +233,8 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
     public static function formatWarrantyExpiryForDisplay(
         string $acquisitionDate,
         int $warrantyMonths
-    ): string {
+    ): string
+    {
         if ($acquisitionDate === '' || $warrantyMonths <= 0) {
             return '';
         }
@@ -147,46 +254,70 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         return (int) ($post[PluginAuchanequipmentFormui::POSITION_FIELD_NAME] ?? 0);
     }
 
-    public static function deleteForComputer(Computer $item): void
+    public static function deleteForItem(CommonDBTM $item): void
     {
         global $DB;
 
-        $computersId = (int) $item->getID();
-        if ($computersId <= 0 || !$DB->tableExists(self::getTable())) {
+        $itemsId = (int) $item->getID();
+        $itemtype = $item::getType();
+        if ($itemsId <= 0 || !self::isSupportedItemtype($itemtype) || !$DB->tableExists(self::getTable())) {
             return;
         }
 
-        $DB->delete(self::getTable(), ['computers_id' => $computersId]);
+        $DB->delete(self::getTable(), [
+            'itemtype' => $itemtype,
+            'items_id' => $itemsId,
+        ]);
     }
 
-    public static function getForComputer(int $computersId): array
+    /** @deprecated Use deleteForItem() */
+    public static function deleteForComputer(Computer $item): void
+    {
+        self::deleteForItem($item);
+    }
+
+    public static function getForAsset(string $itemtype, int $itemsId): array
     {
         global $DB;
 
-        if ($computersId <= 0 || !$DB->tableExists(self::getTable())) {
+        self::ensureSchema();
+
+        if ($itemsId <= 0 || !self::isSupportedItemtype($itemtype) || !$DB->tableExists(self::getTable())) {
             return [];
         }
+
         $iter = $DB->request([
             'FROM'  => self::getTable(),
-            'WHERE' => ['computers_id' => $computersId],
+            'WHERE' => [
+                'itemtype' => $itemtype,
+                'items_id' => $itemsId,
+            ],
             'LIMIT' => 1,
         ]);
         foreach ($iter as $row) {
             return $row;
         }
+
         return [];
     }
 
-    public static function saveForComputer(int $computersId, array $post): bool
+    public static function getForComputer(int $computersId): array
+    {
+        return self::getForAsset('Computer', $computersId);
+    }
+
+    public static function saveForAsset(string $itemtype, int $itemsId, array $post): bool
     {
         global $DB;
 
-        if ($computersId <= 0 || !$DB->tableExists(self::getTable())) {
+        self::ensureSchema();
+
+        if ($itemsId <= 0 || !self::isSupportedItemtype($itemtype) || !$DB->tableExists(self::getTable())) {
             return false;
         }
 
         $post = self::normalizePost($post);
-        $existing = self::getForComputer($computersId);
+        $existing = self::getForAsset($itemtype, $itemsId);
 
         $acquisitionRaw = self::extractAcquisitionDateFromPost($post);
         $acquisitionDate = PluginAuchanequipmentFormui::normalizeDateToYmd($acquisitionRaw)
@@ -211,12 +342,16 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         );
 
         $data = [
-            'computers_id'      => $computersId,
+            'itemtype'          => $itemtype,
+            'items_id'          => $itemsId,
             'acquisition_date'  => $acquisitionDate !== '' ? $acquisitionDate : null,
             'acquisition_price' => $acquisitionPrice,
             'warranty_months'   => $warrantyMonths,
             'position_id'       => $positionId,
         ];
+        if ($itemtype === 'Computer' && $DB->fieldExists(self::getTable(), 'computers_id')) {
+            $data['computers_id'] = $itemsId;
+        }
         if ($explicitExpiry !== null && $explicitExpiry !== '') {
             $data['warranty_expiry_date'] = $explicitExpiry;
         } elseif ($warrantyExpiry !== null) {
@@ -226,9 +361,16 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         $obj = new self();
         if ($existing !== []) {
             $data['id'] = (int) $existing['id'];
+
             return (bool) $obj->update($data);
         }
+
         return (bool) $obj->add($data);
+    }
+
+    public static function saveForComputer(int $computersId, array $post): bool
+    {
+        return self::saveForAsset('Computer', $computersId, $post);
     }
 
     /**
@@ -255,16 +397,20 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
             foreach ($errors as $msg) {
                 Session::addMessageAfterRedirect($msg, false, ERROR);
             }
+
             return false;
         }
+
         return $post;
     }
 
-    public static function showOnComputerForm(Computer $computer, bool $canedit): void
+    public static function showOnAssetForm(CommonDBTM $item, bool $canedit): void
     {
-        $row = self::getForComputer((int) $computer->getID());
-        $positionId = (int) ($row['position_id'] ?? 0);
+        $itemtype = $item::getType();
+        $itemsId  = (int) $item->getID();
+        $row      = $itemsId > 0 ? self::getForAsset($itemtype, $itemsId) : [];
 
+        $positionId = (int) ($row['position_id'] ?? 0);
         $acquisitionDate = (string) ($row['acquisition_date'] ?? '');
         $acquisitionPrice = isset($row['acquisition_price']) ? (string) $row['acquisition_price'] : '';
         $warrantyMonths = isset($row['warranty_months']) ? (string) $row['warranty_months'] : '';
@@ -331,5 +477,11 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         );
 
         PluginAuchanequipmentFormui::closeFieldsContainer();
+    }
+
+    /** @deprecated Use showOnAssetForm() */
+    public static function showOnComputerForm(Computer $computer, bool $canedit): void
+    {
+        self::showOnAssetForm($computer, $canedit);
     }
 }

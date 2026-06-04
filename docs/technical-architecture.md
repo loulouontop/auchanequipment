@@ -1,8 +1,8 @@
-# Auchan Equipment Management — Technical architecture
+# Auchan Equipment Management - Technical architecture
 
-For developers maintaining the plugin. Functional behaviour is described in the [User](user-guide.md), [Technician](technician-guide.md), and [Administrator](administrator-guide.md) guides.
+For developers maintaining the plugin. Functional behaviour is in the [User](user-guide.md), [Technician](technician-guide.md), and [Administrator](administrator-guide.md) guides.
 
-**Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (central + forms).
+**Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (`ticket-sn.js`, `custom-fields.js`).
 
 ---
 
@@ -10,20 +10,19 @@ For developers maintaining the plugin. Functional behaviour is described in the 
 
 ```
 plugin/auchanequipment/
-├── setup.php              # Version, bootstrap, plugin_init, hooks registration
-├── hook.php               # install / uninstall / getDatabaseRelations (empty)
-├── front/                 # HTTP entry points (config, export, dropdown CRUD)
-├── ajax/                  # checkserial.php
-├── inc/                   # PHP classes (domain logic)
+├── setup.php              # Version, bootstrap, plugin_init, hooks
+├── hook.php               # install / uninstall
+├── front/                 # config, export, dropdown CRUD
+├── ajax/checkserial.php   # Optional AJAX serial lookup (not used by ticket UI)
+├── inc/                   # Domain classes
 ├── templates/             # Twig (config, service card tab)
-├── js/                    # custom-fields.js, form-sn.js, helpdesk-sn.js
-├── css/
+├── js/ticket-sn.js        # Ticket SN visibility + form sync
+├── js/custom-fields.js    # Asset + ticket field sync (central)
 ├── install/install.sql
-├── templates/servicecard-banner.jpeg
 └── docs/
 ```
 
-Bootstrap (`plugin_auchanequipment_bootstrap`) loads all `inc/*.class.php` files listed in `setup.php`.
+Bootstrap (`plugin_auchanequipment_bootstrap`) loads `inc/*.class.php` listed in `setup.php`.
 
 ---
 
@@ -31,17 +30,19 @@ Bootstrap (`plugin_auchanequipment_bootstrap`) loads all `inc/*.class.php` files
 
 | Hook | Item | Handler | Role |
 |------|------|---------|------|
-| `post_item_form` | Computer, Ticket | `Formhook::postItemForm` | Render computer/ticket UI |
-| `pre_item_add` | Computer, Ticket | `Formhook::pre*Add` | Validation; form SN on ticket add |
-| `pre_item_update` | Computer, Ticket | `Formhook::pre*Update` | Validation; closure rules |
-| `item_add` | Computer, Ticket, Item_Ticket, AnswersSet | various | Persist data, link assets, status |
-| `item_update` | Computer, Ticket | `Formhook::post*Update` | Persist interventions/fields |
-| `item_delete` / `item_purge` | Computer, Ticket | delete plugin rows | Avoid FK unique errors |
-| `add_javascript` / `add_css` | central | custom-fields | Ticket/computer field sync |
-| `config_page` | — | config.form.php | Plugin configure |
-| `menu_toadd` | config | Menu | Optional config menu entry |
+| `pre_item_form` | Ticket | `Formhook::preItemForm` | Serial number block (top) |
+| `post_item_form` | Asset types*, Ticket | `Formhook::postItemForm` | Asset fields; intervention block |
+| `pre_item_add` | Assets*, Ticket | `Formhook::preAssetAdd`, `preTicketAdd` | Validation |
+| `pre_item_update` | Assets*, Ticket | `Formhook::preAssetUpdate`, `preTicketUpdate` | Persist / closure validation |
+| `item_add` | Assets*, Ticket, Item_Ticket | persist, link, notify | |
+| `item_update` | Assets*, Ticket | persist interventions/fields | |
+| `item_delete` / `item_purge` | Assets*, Ticket | `deleteForItem`, `deleteForTicket` | |
 
-**Assets (central only):** `js/custom-fields.js` syncs `auchan_*` fields into GLPI asset form on save; skips computed warranty display field.
+\*Assets: `Computer`, `Monitor`, `Printer`, `Phone`, `NetworkEquipment`, `Peripheral` (see `Computerfield::getSupportedItemtypes()`).
+
+**Scripts/CSS:** `ticket-sn.js`, `custom-fields.js`, `custom-fields.css`, `helpdesk-sn.css` — loaded for all logged-in users.
+
+**Config keys:** `far_csv_column_mappings`, `far_csv_asset_type`, `repair_cost_threshold_percent`.
 
 ---
 
@@ -49,154 +50,133 @@ Bootstrap (`plugin_auchanequipment_bootstrap`) loads all `inc/*.class.php` files
 
 ```mermaid
 erDiagram
-    glpi_computers ||--o| glpi_plugin_auchanequipment_computerfields : "1:1 computers_id"
+    glpi_assets ||--o| glpi_plugin_auchanequipment_computerfields : "1:1 itemtype+items_id"
     glpi_tickets ||--o| glpi_plugin_auchanequipment_ticketinterventions : "1:1 tickets_id"
     glpi_plugin_auchanequipment_sncategories }o--|| glpi_itilcategories : "monitored"
-    glpi_plugin_auchanequipment_categorymanagers }o--|| glpi_itilcategories : "category"
-    glpi_plugin_auchanequipment_categorymanagers }o--|| glpi_users : "manager"
     glpi_plugin_auchanequipment_computerfields }o--o| glpi_plugin_auchanequipment_positions : "position_id"
 ```
 
-**Config storage:** `glpi_plugin_auchanequipment_pluginconfig` key/value:
-
-- `repair_cost_threshold_percent`
-- `far_csv_column_mappings` (JSON array of `{csv_column, field_key}`)
+Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all supported asset types (`itemtype`, `items_id`, unique `asset_uniq`). Legacy `computers_id` may exist on upgraded DBs.
 
 ---
 
-## 4. Self-service form flow
+## 4. Ticket create flow (serial number)
 
 ```mermaid
 sequenceDiagram
     participant User
-    participant FormJS as form-sn.js
-    participant GLPI as GLPI Forms API
-    participant Hook as Formanswerhook
+    participant SN_JS as ticket-sn.js
+    participant GLPI as Ticket add
+    participant TH as Tickethook
     participant SN as Computersn
 
-    User->>FormJS: Submit form
-    FormJS->>FormJS: Category monitored?
-    FormJS->>GLPI: SubmitAnswers (optional client check)
-    GLPI->>Hook: preTicketAdd / validateFormSubmission
-    Hook->>SN: findComputerBySerial
+    User->>SN_JS: Select monitored category
+    SN_JS->>SN_JS: Show serial field (required)
+    User->>GLPI: Submit ticket
+    GLPI->>TH: preTicketAdd
+    TH->>SN: findComputerBySerial
     alt not found
-        Hook-->>User: Error message
+        TH-->>User: Error, abort save
     else found
-        Hook->>Hook: SESSION validated computer id
-        GLPI->>Hook: postTicketAdd
-        Hook->>Hook: link computer + followup
-        Hook->>Hook: Computerstatus Under Repair
+        GLPI->>TH: postTicketAdd
+        TH->>TH: link Computer + followup
+        TH->>TH: Computerstatus defer Under Repair
     end
 ```
 
-**Key classes:**
-
 | Class | Role |
 |-------|------|
-| `Formconfig` | Hard-coded form/question IDs |
-| `Formanswerhook` | Server validation, link, followup |
-| `Computersn` | Serial lookup, autofill payload, RO messages |
-| `Sncategory` | Monitored category IDs from DB |
-| `Computerstatus` | State transitions |
-| `Categorymanagernotify` | Deferred email on ticket create |
+| `Tickethook` | SN UI, `preTicketAdd` / `postTicketAdd` |
+| `Computersn` | Lookup, autofill payload, follow-up text |
+| `Sncategory` | Monitored categories |
+| `Computerstatus` | State transitions (monitored category tickets) |
+| `Categorymanagernotify` | Email on ticket create |
 
-**Follow-up marker:** `--- Echipament asociat ---` (`Computersn::FOLLOWUP_MARKER`).
+**Post field names:** `auchan_sn`, `auchan_computers_id` — must not trigger asset field validation (see `Computerfield::hasAssetFieldPostData`).
 
 ---
 
-## 5. Central ticket / computer flow
+## 5. Asset extension fields
 
 ```mermaid
 flowchart LR
-    subgraph Computer
-        A[post_item_form] --> B[Computerfield UI]
-        C[postComputerAdd/Update] --> D[saveForComputer]
-    end
-    subgraph Ticket
-        E[post_item_form] --> F[Ticketintervention UI]
-        G[preTicketUpdate close] --> H[validatePostForClosure]
-        I[postTicketUpdate] --> J[saveForTicket]
-    end
-```
-
-**Ticket intervention visibility:** `Formui::shouldShowTicketForm` + `Sncategory::isMonitored` + central interface only.
-
-**Closure validation:** `Ticketintervention::validatePostForClosure` when status → closed/solved.
-
----
-
-## 6. FAR CSV import
-
-```mermaid
-flowchart TD
-    A[config.form.php POST import_far] --> B[Entityhelper::resolveImportEntityId]
-    B --> C[FarCsvImport::importFromPath]
-    C --> D[Farcsvconfig::buildHeaderIndexMap]
-    D --> E{validateHeaderMap}
-    E -->|fail| F[errors + return]
-    E -->|ok| G[foreach row importCsvRow]
-    G --> H[Location hierarchy]
-    G --> I[Computer add/update]
-    G --> J[Computerfield::saveForComputer]
+    A[pre_item_form N/A] --> B[post_item_form]
+    B --> C[Computerfield::showOnAssetForm]
+    D[preAssetUpdate] --> E[hasAssetFieldPostData?]
+    E -->|yes| F[validatePost + saveForAsset]
+    E -->|no| G[skip validation]
 ```
 
 | Class | Role |
 |-------|------|
-| `Farcsvconfig` | Mappings CRUD, field choices, header validation |
-| `Farcsvimport` | Row processing, location/model resolution |
-| `Entityhelper` | Active entity resolution (incl. entity 0) |
+| `Computerfield` | CRUD, `ensureSchema`, `saveForAsset`, `getForAsset` |
+| `Formui` | `shouldShowAssetForm`, field rendering |
+| `Formhook` | `preAssetAdd` / `preAssetUpdate` / `postAsset*` |
 
-Delimiter detection: `FarCsvImport::detectCsvDelimiter`.
+**Validation guard:** Only keys in `ASSET_FIELD_POST_KEYS` (`auchan_acquisition_date`, `auchan_acquisition_price`, `auchan_warranty_months`, `auchan_position_id`, `_date_auchan_acquisition*`) count as asset form data — ticket fields (`auchan_sn`, `auchan_solutiontypes_id`, …) are ignored.
 
 ---
 
-## 7. Service card
+## 6. Ticket intervention
+
+- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator`.
+- Visibility: `Formui::shouldShowTicketForm` + monitored category.
+- Closure: `Ticketintervention::validatePostForClosure` in `preTicketUpdate`.
+
+---
+
+## 7. FAR CSV import
 
 | Class | Role |
 |-------|------|
-| `Servicecard` | Tab UI data: `buildForComputer`, tickets, totals, threshold |
-| `Servicecardpdf` | TCPDF build; banner from `templates/servicecard-banner.jpeg` |
-| `Servicecarddocument` | Attach PDF to `glpi_documents` + link to computer |
-| `Pluginconfig` | Threshold % |
+| `Farcsvconfig` | Asset type, mappings, field choices per type, `canImportAssetType` |
+| `Farcsvimport` | Rows, duplicate serial pre-scan, `saveForAsset` for plugin columns |
+| `Entityhelper` | Active entity (incl. 0) |
 
-Export entry: `front/servicecard.export.php`.
-
----
-
-## 8. Helpdesk (legacy ticket create)
-
-| Class | Role |
-|-------|------|
-| `Helpdesktickethook` | SN field + Check SN on new helpdesk ticket |
-| `ajax/checkserial.php` | AJAX serial lookup |
-
-Uses same `Sncategory` monitored list as forms.
+Duplicate serials in one file: `collectDuplicateSerialsInFile` → skip all matching rows, one error message per serial.
 
 ---
 
-## 9. Security
+## 8. Service card
 
-- CSRF on config POST actions.
-- Import and config gated by GLPI rights.
-- Serial search respects entity scope (`Computersn::getEntityScope`).
-- No `getDatabaseRelations` FK nullify (prevents unique key violation on `computers_id`).
+Computer tab only: `Servicecard`, `Servicecardpdf`, `Servicecarddocument`, threshold from `Pluginconfig`.
 
 ---
 
-## 10. Extension points
+## 9. Schema migration
+
+`Computerfield::ensureSchema()` on `plugin_init`:
+
+- Adds `itemtype`, `items_id` if missing
+- Migrates `computers_id` → `items_id` for Computer rows
+- Replaces index `computers_id` with `asset_uniq (itemtype, items_id)`
+
+Index check uses `SHOW INDEX` (GLPI has no `DB::indexExists()`).
+
+---
+
+## 10. Security
+
+- CSRF on config POST
+- Rights per asset type for import and field edit
+- Serial search: entity scope in `Computersn::getEntityScope`
+- Empty `getDatabaseRelations()` — avoids FK nullify on unique asset rows
+
+---
+
+## 11. Extension points
 
 | Change | Where |
 |--------|--------|
-| New form / question IDs | `inc/formconfig.class.php` |
-| Monitored categories | Config UI → `Sncategory` |
-| CSV columns | Config UI → `Farcsvconfig` |
+| Monitored categories | Config → `Sncategory` |
+| Supported asset types | `Computerfield::SUPPORTED_ITEMTYPES` + hooks loop in `setup.php` |
+| CSV / asset type | `Farcsvconfig`, config UI |
 | Not-found message | `Computersn::MSG_NOT_FOUND_DEFAULT` |
-| Dropdown labels | Plugin dropdown tables + seed |
-| PDF layout | `Servicecardpdf` |
-| New computer/ticket fields | `Computerfield`, `Ticketintervention`, `Formui`, hooks |
+| Ticket SN UI | `Tickethook`, `ticket-sn.js` |
+| New asset fields | `Computerfield`, `Formui`, `ASSET_FIELD_POST_KEYS` |
 
 ---
 
-## 11. Version
+## 12. Version
 
-Declared in `setup.php`: `PLUGIN_AUCHANEQUIPMENT_VERSION` (currently **1.0.0**).
+`PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php`: **1.0.0**.

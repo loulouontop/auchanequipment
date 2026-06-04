@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_warrantyanswers` (
 
 CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_computerfields` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `itemtype` VARCHAR(100) NOT NULL DEFAULT 'Computer',
+    `items_id` INT UNSIGNED NOT NULL DEFAULT 0,
     `computers_id` INT UNSIGNED NOT NULL DEFAULT 0,
     `acquisition_date` DATE DEFAULT NULL,
     `acquisition_price` DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -88,7 +90,7 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_computerfields` (
     `date_creation` TIMESTAMP NULL DEFAULT NULL,
     `date_mod` TIMESTAMP NULL DEFAULT NULL,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `computers_id` (`computers_id`)
+    UNIQUE KEY `asset_uniq` (`itemtype`, `items_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_ticketinterventions` (

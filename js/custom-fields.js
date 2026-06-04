@@ -152,14 +152,6 @@ function getItilPropertiesForm($trigger) {
 }
 
 function getComputerForm($trigger) {
-    const $scope = $('#auchan-computer-fields');
-    if ($scope.length) {
-        const $closest = $scope.closest('form');
-        if ($closest.length) {
-            return $closest;
-        }
-    }
-
     if ($trigger && $trigger.length) {
         const formAttr = $trigger.attr('form');
         if (formAttr) {
@@ -174,12 +166,62 @@ function getComputerForm($trigger) {
         }
     }
 
-    const $asset = $('form[name="asset_form"]');
-    if ($asset.length) {
-        return $asset.first();
+    const selectors = [
+        'form[name="asset_form"]',
+        'form#main-form',
+        '#main-form',
+        'form[data-glpi-itemtype="Computer"]',
+    ];
+    for (let i = 0; i < selectors.length; i += 1) {
+        const $form = $(selectors[i]).first();
+        if ($form.length) {
+            return $form;
+        }
     }
 
-    return $('form#main-form').first();
+    return $();
+}
+
+const AUCHAN_ASSET_FIELD_NAMES = new Set([
+    'auchan_acquisition_date',
+    'auchan_acquisition_price',
+    'auchan_warranty_months',
+    'auchan_position_id',
+]);
+
+function isAuchanComputerFieldName(name) {
+    if (typeof name !== 'string') {
+        return false;
+    }
+    if (AUCHAN_ASSET_FIELD_NAMES.has(name)) {
+        return true;
+    }
+    return name.startsWith('_date_auchan_acquisition');
+}
+
+function linkAuchanComputerFieldsToAssetForm() {
+    const $scope = $('#auchan-computer-fields');
+    if (!$scope.length) {
+        return;
+    }
+
+    const $form = getComputerForm();
+    const formId = $form.attr('id');
+    if (!formId) {
+        return;
+    }
+
+    $scope.find('input, select, textarea').each(function () {
+        const $el = $(this);
+        const name = $el.attr('name');
+        if (!isAuchanComputerFieldName(name)) {
+            return;
+        }
+        if ($el.attr('data-auchan-computed')) {
+            return;
+        }
+        $el.attr('form', formId);
+    });
 }
 
 function syncAuchanFieldsToForm($form, $scope, syncClass) {
@@ -189,10 +231,35 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
 
     $form.find('input.' + syncClass).remove();
 
+    const syncedNames = new Set();
+
+    function appendHidden(name, value) {
+        if (!name || syncedNames.has(name)) {
+            return;
+        }
+        if (value === null || value === undefined) {
+            return;
+        }
+        if (Array.isArray(value)) {
+            value = value.join(',');
+        }
+        const text = String(value).trim();
+        if (text === '' && !name.startsWith('_date_')) {
+            return;
+        }
+        syncedNames.add(name);
+        $('<input>', {
+            type: 'hidden',
+            name: name,
+            value: value,
+            class: syncClass,
+        }).appendTo($form);
+    }
+
     $scope.find('input, select, textarea').each(function () {
         const $el = $(this);
         const name = $el.attr('name');
-        if (!name || !name.startsWith('auchan_')) {
+        if (!isAuchanComputerFieldName(name)) {
             return;
         }
         if ($el.attr('data-auchan-computed')) {
@@ -201,30 +268,27 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
         if (AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
             return;
         }
-        if ($el.is(':disabled') || $el.attr('type') === 'file') {
+        if ($el.attr('type') === 'file') {
             return;
         }
 
         let value = $el.val();
-        if (value === null || value === undefined) {
-            return;
-        }
-        if (Array.isArray(value)) {
-            value = value.join(',');
-        }
         if (name === 'auchan_acquisition_date') {
-            const trimmed = String(value).trim();
+            const trimmed = String(value ?? '').trim();
             if (trimmed === '' && ($el.is(':hidden') || !$el.is(':visible'))) {
-                return;
+                const $visible = getAcquisitionDateInput($scope);
+                value = $visible.length ? $visible.val() : value;
             }
         }
 
-        $('<input>', {
-            type: 'hidden',
-            name: name,
-            value: value,
-            class: syncClass,
-        }).appendTo($form);
+        if ($el.is(':disabled')) {
+            if (value !== null && value !== undefined && String(value).trim() !== '') {
+                appendHidden(name, value);
+            }
+            return;
+        }
+
+        appendHidden(name, value);
     });
 }
 
@@ -236,6 +300,15 @@ function syncAuchanComputerFieldsToForm($form) {
     syncAuchanFieldsToForm($form, $('#auchan-computer-fields'), 'auchan-computer-sync');
 }
 
+function syncAuchanComputerFieldsBeforeSave($trigger) {
+    if (!$('#auchan-computer-fields').length) {
+        return;
+    }
+    linkAuchanComputerFieldsToAssetForm();
+    const $form = getComputerForm($trigger);
+    syncAuchanComputerFieldsToForm($form);
+}
+
 function bindAuchanCustomFieldsSubmit() {
     $(document).on('submit', 'form', function () {
         const $form = $(this);
@@ -243,30 +316,37 @@ function bindAuchanCustomFieldsSubmit() {
             syncAuchanTicketFieldsToForm($form);
         }
         if ($('#auchan-computer-fields').length) {
+            linkAuchanComputerFieldsToAssetForm();
             syncAuchanComputerFieldsToForm($form);
         }
     });
 
-    $(document).on('mousedown', '#itil-footer button[name="update"]', function () {
+    $(document).on('mousedown click', '#itil-footer button[name="update"]', function () {
         const $form = getItilPropertiesForm($(this));
         syncAuchanTicketFieldsToForm($form);
     });
 
-    $(document).on('mousedown', 'button[name="update"], button[name="add"]', function () {
+    $(document).on('mousedown click', 'button[name="update"], button[name="add"]', function () {
         const $btn = $(this);
         if ($btn.closest('#itil-footer').length) {
             return;
         }
-        if (!$('#auchan-computer-fields').length) {
-            return;
-        }
-        syncAuchanComputerFieldsToForm(getComputerForm($btn));
+        syncAuchanComputerFieldsBeforeSave($btn);
     });
+
+    $(document).on(
+        'mousedown click',
+        'form[name="asset_form"] button[type="submit"], form#main-form button[type="submit"]',
+        function () {
+            syncAuchanComputerFieldsBeforeSave($(this));
+        }
+    );
 }
 
 function initAuchanCustomFields() {
     const $computer = $('#auchan-computer-fields');
     if ($computer.length) {
+        linkAuchanComputerFieldsToAssetForm();
         initAuchanComputerFields($computer);
     }
     applyAuchanLabourVisibility();

@@ -1,0 +1,248 @@
+<?php
+
+/**
+ * Ticket form: serial number check (monitored ITIL categories) + link Computer on create.
+ */
+class PluginAuchanequipmentTickethook
+{
+    public const SN_FIELD_NAME          = 'auchan_sn';
+    public const COMPUTER_ID_FIELD_NAME = 'auchan_computers_id';
+
+    private const SESSION_VALIDATED_COMPUTER = 'plugin_auchanequipment_validated_computer_id';
+
+    private static bool $snBlockRendered = false;
+
+    public static function showSerialNumberBlock(Ticket $ticket): void
+    {
+        if (self::$snBlockRendered) {
+            return;
+        }
+        if (!PluginAuchanequipmentSncategory::isSnCheckEnabled()) {
+            return;
+        }
+        if (!PluginAuchanequipmentFormui::canAccessTicketForm($ticket)) {
+            return;
+        }
+        if ((int) $ticket->getID() > 0) {
+            return;
+        }
+        if (!$ticket->canCreate()) {
+            return;
+        }
+
+        self::$snBlockRendered = true;
+
+        $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
+        $currentCat   = PluginAuchanequipmentFormui::getTicketItilCategoryId($ticket);
+        $isMonitored  = PluginAuchanequipmentSncategory::isMonitored($currentCat);
+        $canedit      = true;
+
+        $existingSn         = (string) ($_REQUEST[self::SN_FIELD_NAME] ?? '');
+        $existingComputerId = (int) ($_REQUEST[self::COMPUTER_ID_FIELD_NAME] ?? 0);
+        $hidden             = $isMonitored ? '' : 'style="display:none;"';
+
+        echo '<div id="auchan_sn_block" class="form-field row align-items-center col-12 glpi-full-width mb-3" ' . $hidden . '>';
+        echo '<label class="col-form-label col-xxl-5 text-xxl-end" for="auchan_sn">';
+        echo htmlescape(__('Serial number', 'auchanequipment'));
+        echo ' <span class="required">*</span>';
+        echo '</label>';
+        echo '<div class="col-xxl-7 field-container">';
+        echo '<input type="text" class="form-control" id="auchan_sn" name="' . self::SN_FIELD_NAME . '" '
+            . 'autocomplete="off" value="' . htmlescape($existingSn) . '" '
+            . ($canedit ? '' : 'disabled') . '>';
+        echo '<input type="hidden" name="' . self::COMPUTER_ID_FIELD_NAME . '" id="auchan_computers_id" value="'
+            . (int) $existingComputerId . '">';
+        echo '</div></div>';
+
+        echo Html::scriptBlock(
+            'window.AUCHAN_TICKET_SN = ' . json_encode([
+                'monitoredIds' => $monitoredIds,
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';'
+        );
+    }
+
+    public static function renderTechnicianSeparator(): void
+    {
+        echo '<div class="auchan-ticket-separator col-12 glpi-full-width my-3">';
+        echo '<hr class="my-2">';
+        echo '<p class="text-muted small text-center mb-0">--- '
+            . htmlescape(__('Reserved for technician', 'auchanequipment'))
+            . ' ---</p>';
+        echo '<hr class="my-2">';
+        echo '</div>';
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    public static function preTicketAdd(Ticket $ticket)
+    {
+        $input = is_array($ticket->input ?? null) ? $ticket->input : [];
+        $post  = array_merge($_POST, $_REQUEST, $input);
+
+        $catId = (int) ($post['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return $input;
+        }
+
+        $sn = self::getSerialFromRequest($post);
+        if ($sn === '') {
+            Session::addMessageAfterRedirect(
+                __('Serial number is mandatory for this category.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+            $ticket->input = false;
+
+            return false;
+        }
+
+        $computersId = (int) ($post[self::COMPUTER_ID_FIELD_NAME] ?? 0);
+        if ($computersId <= 0) {
+            $entityId = (int) ($post['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
+            $computer = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
+            if ($computer === null) {
+                Session::addMessageAfterRedirect(
+                    PluginAuchanequipmentComputersn::getNotFoundMessage(),
+                    false,
+                    ERROR
+                );
+                $ticket->input = false;
+
+                return false;
+            }
+            $computersId = (int) $computer->getID();
+        }
+
+        $_SESSION[self::SESSION_VALIDATED_COMPUTER] = $computersId;
+        PluginAuchanequipmentComputerstatus::stashComputerIdForTicket($computersId);
+
+        return $input;
+    }
+
+    public static function postTicketAdd(Ticket $ticket): void
+    {
+        $ticketId = (int) $ticket->getID();
+        if ($ticketId <= 0) {
+            return;
+        }
+
+        $computersId = (int) ($_POST[self::COMPUTER_ID_FIELD_NAME] ?? ($ticket->input[self::COMPUTER_ID_FIELD_NAME] ?? 0));
+        if ($computersId <= 0) {
+            $computersId = (int) ($_SESSION[self::SESSION_VALIDATED_COMPUTER] ?? 0);
+        }
+        unset($_SESSION[self::SESSION_VALIDATED_COMPUTER]);
+
+        if ($computersId <= 0) {
+            $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+            if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+                return;
+            }
+            $sn = self::getSerialFromRequest(array_merge($_POST, is_array($ticket->input ?? null) ? $ticket->input : []));
+            if ($sn !== '') {
+                $entityId = (int) ($ticket->fields['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
+                $computer = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
+                if ($computer !== null) {
+                    $computersId = (int) $computer->getID();
+                }
+            }
+        }
+
+        if ($computersId <= 0) {
+            return;
+        }
+
+        self::linkComputerToTicket($ticketId, $computersId);
+
+        $computer = new Computer();
+        if ($computer->getFromDB($computersId)) {
+            self::addComputerFollowup($ticket, $computer);
+        }
+
+        PluginAuchanequipmentComputerstatus::deferStatusUpdate($ticketId, $computersId);
+    }
+
+    /**
+     * @param array<string, mixed> $request
+     */
+    public static function getSerialFromRequest(array $request): string
+    {
+        return trim((string) ($request[self::SN_FIELD_NAME] ?? ''));
+    }
+
+    public static function getSerialFromPost(): string
+    {
+        return self::getSerialFromRequest(array_merge($_POST, $_REQUEST));
+    }
+
+    private static function linkComputerToTicket(int $ticketId, int $computersId): void
+    {
+        $itemTicket = new Item_Ticket();
+        if ($itemTicket->getFromDBByCrit([
+            'tickets_id' => $ticketId,
+            'itemtype'   => Computer::getType(),
+            'items_id'   => $computersId,
+        ])) {
+            return;
+        }
+
+        $itemTicket->add([
+            'tickets_id' => $ticketId,
+            'itemtype'   => Computer::getType(),
+            'items_id'   => $computersId,
+        ]);
+    }
+
+    private static function addComputerFollowup(Ticket $ticket, Computer $computer): void
+    {
+        $ticketId = (int) $ticket->getID();
+        if ($ticketId <= 0) {
+            return;
+        }
+
+        $payload = PluginAuchanequipmentComputersn::buildAutofillPayload($computer);
+        $content = PluginAuchanequipmentComputersn::formatAssetSummaryForTicket($payload);
+        if ($content === '') {
+            return;
+        }
+
+        $marker = PluginAuchanequipmentComputersn::getFollowupMarker();
+        if (self::ticketAlreadyHasFollowupWithMarker($ticketId, $marker)) {
+            return;
+        }
+
+        $followup = new ITILFollowup();
+        $followup->add([
+            'itemtype'   => Ticket::getType(),
+            'items_id'   => $ticketId,
+            'content'    => $content,
+            'is_private' => 0,
+            'users_id'   => Session::getLoginUserID() ?: 0,
+        ]);
+    }
+
+    private static function ticketAlreadyHasFollowupWithMarker(int $ticketId, string $marker): bool
+    {
+        global $DB;
+
+        if (!$DB->tableExists(ITILFollowup::getTable())) {
+            return false;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['content'],
+            'FROM'   => ITILFollowup::getTable(),
+            'WHERE'  => [
+                'itemtype' => Ticket::getType(),
+                'items_id' => $ticketId,
+            ],
+            'LIMIT'  => 20,
+        ]) as $row) {
+            if (str_contains((string) ($row['content'] ?? ''), $marker)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

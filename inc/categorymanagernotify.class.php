@@ -122,15 +122,12 @@ class PluginAuchanequipmentCategorymanagernotify
             }
         }
 
-        $answerSetId = self::getAnswerSetIdForTicket($ticketId);
-        if ($answerSetId > 0) {
-            $ids = array_merge($ids, self::getComputerIdsFromAnswerSet($answerSetId));
+        $computersId = (int) ($_POST[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
+        if ($computersId > 0) {
+            $ids[] = $computersId;
         }
 
-        $sn = PluginAuchanequipmentFormanswerhook::getSerialFromPost();
-        if ($sn === '' && $answerSetId > 0) {
-            $sn = self::getSerialFromAnswerSet($answerSetId);
-        }
+        $sn = PluginAuchanequipmentTickethook::getSerialFromPost();
         if ($sn !== '') {
             $entityId = (int) ($ticket->fields['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
             $found    = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
@@ -150,116 +147,6 @@ class PluginAuchanequipmentCategorymanagernotify
         }
 
         return null;
-    }
-
-    private static function getAnswerSetIdForTicket(int $ticketId): int
-    {
-        global $DB;
-        $destTable = 'glpi_forms_destinations_answerssets_formdestinationitems';
-        if (!$DB->tableExists($destTable)) {
-            return 0;
-        }
-        foreach ($DB->request([
-            'SELECT' => ['forms_answerssets_id'],
-            'FROM'   => $destTable,
-            'WHERE'  => [
-                'itemtype' => Ticket::getType(),
-                'items_id' => $ticketId,
-            ],
-            'LIMIT'  => 1,
-        ]) as $row) {
-            return (int) ($row['forms_answerssets_id'] ?? 0);
-        }
-
-        return 0;
-    }
-
-    /** @return int[] */
-    private static function getComputerIdsFromAnswerSet(int $answerSetId): array
-    {
-        global $DB;
-
-        $assetQ = PluginAuchanequipmentFormconfig::getAssetQuestionId();
-        $ids    = [];
-
-        if ($answerSetId <= 0) {
-            return $ids;
-        }
-
-        if (class_exists(\Glpi\Form\AnswersSet::class)) {
-            $as = new \Glpi\Form\AnswersSet();
-            if ($as->getFromDB($answerSetId)) {
-                foreach ($as->getAnswers() as $answer) {
-                    if (!is_object($answer) || !method_exists($answer, 'getRawAnswer')) {
-                        continue;
-                    }
-                    $qid = method_exists($answer, 'getQuestionId') ? (int) $answer->getQuestionId() : 0;
-                    if ($assetQ > 0 && $qid !== $assetQ) {
-                        continue;
-                    }
-                    $raw = $answer->getRawAnswer();
-                    if (is_numeric($raw)) {
-                        $id = (int) $raw;
-                        if ($id > 0) {
-                            $ids[] = $id;
-                        }
-                    }
-                }
-            }
-        }
-
-        $asTable = 'glpi_forms_answerssets';
-        if ($ids === [] && $DB->tableExists($asTable)) {
-            foreach ($DB->request([
-                'SELECT' => ['answers'],
-                'FROM'   => $asTable,
-                'WHERE'  => ['id' => $answerSetId],
-                'LIMIT'  => 1,
-            ]) as $row) {
-                $decoded = json_decode((string) ($row['answers'] ?? ''), true);
-                if (!is_array($decoded)) {
-                    break;
-                }
-                foreach ($decoded as $entry) {
-                    if (!is_array($entry)) {
-                        continue;
-                    }
-                    if ($assetQ > 0 && (int) ($entry['question_id'] ?? 0) !== $assetQ) {
-                        continue;
-                    }
-                    $raw = $entry['raw_answer'] ?? null;
-                    if (is_numeric($raw)) {
-                        $ids[] = (int) $raw;
-                    }
-                }
-            }
-        }
-
-        return array_values(array_unique(array_filter($ids)));
-    }
-
-    private static function getSerialFromAnswerSet(int $answerSetId): string
-    {
-        global $DB;
-
-        $asTable = 'glpi_forms_answerssets';
-        if ($answerSetId <= 0 || !$DB->tableExists($asTable)) {
-            return '';
-        }
-
-        foreach ($DB->request([
-            'SELECT' => ['answers'],
-            'FROM'   => $asTable,
-            'WHERE'  => ['id' => $answerSetId],
-            'LIMIT'  => 1,
-        ]) as $row) {
-            return PluginAuchanequipmentFormanswerhook::extractSerialFromAnswersField(
-                $row['answers'] ?? '',
-                PluginAuchanequipmentFormconfig::getSnQuestionId()
-            );
-        }
-
-        return '';
     }
 
     /**
@@ -287,7 +174,7 @@ class PluginAuchanequipmentCategorymanagernotify
         }
 
         if ($serial === '') {
-            $serial = self::getSerialFromAnswerSet(self::getAnswerSetIdForTicket($ticketId));
+            $serial = PluginAuchanequipmentTickethook::getSerialFromPost();
         }
 
         $description = trim(strip_tags((string) ($ticket->fields['content'] ?? '')));

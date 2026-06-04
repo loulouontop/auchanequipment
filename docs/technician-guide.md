@@ -1,6 +1,6 @@
-# Auchan Equipment Management — Technician guide
+# Auchan Equipment Management - Technician guide
 
-For **technicians and Assets staff** using the GLPI **central** interface: computers, tickets, interventions, and service cards.
+For **technicians and Assets staff** using the GLPI **central** interface: assets, tickets, interventions, and service cards.
 
 Self-service users follow the [User guide](user-guide.md). Configuration is in the [Administrator guide](administrator-guide.md).
 
@@ -10,16 +10,18 @@ Self-service users follow the [User guide](user-guide.md). Configuration is in t
 
 | Area | Your tasks |
 |------|------------|
-| **Computers** | Maintain acquisition, warranty, position; review service card |
-| **Tickets** | Handle self-service requests; fill intervention on close |
-| **Service card** | Review repair costs vs acquisition; export PDF |
-| **Import** | Usually done by admin (FAR CSV) — you may verify imported assets |
+| **Assets** | Maintain acquisition, warranty, position on supported asset types |
+| **Tickets** | Handle requests; serial check on create; fill intervention on close |
+| **Service card** | Review repair costs vs acquisition (computers); export PDF |
+| **Import** | Usually admin (FAR CSV) — verify imported assets |
+
+**Supported asset types for plugin fields:** Computer, Monitor, Printer, Phone, Network equipment, Peripheral.
 
 ---
 
-## 2. Computers — additional fields
+## 2. Assets — additional fields
 
-Path: **Assets → Computers** → create or edit.
+Path: **Assets →** open a supported asset type → create or edit.
 
 ### 2.1 Mandatory plugin fields
 
@@ -31,53 +33,60 @@ Path: **Assets → Computers** → create or edit.
 | **Warranty expiry date** | **Read-only** — calculated from date + months |
 | **Position** | Required — position in store (plugin dropdown) |
 
-These appear in an extra block on the computer form. Empty mandatory fields **block save** with an error message.
+These appear in an extra block on the asset form. Empty mandatory fields **block save** with an error message.
+
+Validation applies only when you save the **asset** form — creating a **ticket** with a serial number does **not** trigger these messages.
 
 ### 2.2 Warranty expiry
 
 - Do not type expiry manually — it is computed when you save.
 - To change expiry: adjust **acquisition date** and/or **warranty months**, then save.
 
-### 2.3 After self-service registration tickets
+### 2.3 After registration tickets
 
 When a user registers new equipment via a ticket:
 
-1. Validate the ticket information.
-2. Create or update the **computer** (or ask admin to run FAR import).
-3. Fill all mandatory plugin fields on the computer record.
-4. Link the computer to the ticket if not already linked.
+1. Validate the ticket.
+2. Create or update the **asset** (or ask admin to run FAR import).
+3. Fill all mandatory plugin fields on the asset record.
+4. Link the asset to the ticket if not already linked.
 
 ---
 
-## 3. Tickets from self-service
+## 3. Tickets — create and serial number
 
-### 3.1 What you may see on a new ticket
+### 3.1 New ticket (central or self-service advanced UI)
 
-- **Linked computer** (Items tab) if serial was validated on the form.
-- **Follow-up** starting with `--- Echipament asociat ---` and equipment details (serial, model, location, warranty, etc.).
-- **Category** chosen by the user — drives manager notification and intervention rules.
+For **monitored** categories (configured in plugin):
 
-### 3.2 Equipment status
+- **Serial number** appears at the **top** of the create form (mandatory when visible).
+- Enter the serial and submit — the plugin validates it when the ticket is saved.
+- If valid: computer is linked, equipment follow-up added, status may go **Under repair**.
 
-When a form ticket links a computer:
+For **non-monitored** categories: no serial block from this plugin.
 
-- Status may move to **Under repair** automatically.
-- When you **close** the ticket (solved/closed), status may return to **In service**.
+### 3.2 What you may see on a ticket
 
-If status does not update, check GLPI states named **Under Repair** and **In Service** exist.
+- **Linked computer** (Items tab) if serial was validated on create.
+- **Follow-up** starting with `--- Echipament asociat ---` and equipment details.
+- **Category** — drives manager notification and intervention rules.
 
-### 3.3 Manager email
+### 3.3 Equipment status
 
-If the ticket category is mapped to a manager in plugin config, an email is sent on ticket creation (requires SMTP configured in GLPI).
+- **Under repair** when a monitored-category ticket links a computer.
+- **In service** when the ticket is closed (requires GLPI states with those exact names).
+
+### 3.4 Manager email
+
+If the category is mapped to a manager in plugin config, email is sent on ticket creation (SMTP required in GLPI).
 
 ---
 
 ## 4. Ticket intervention block
 
-Visible on tickets in the **central** interface when:
+Shown when the ticket **category** is monitored and SN monitoring is enabled in config.
 
-- The ticket **category** is in the plugin’s monitored category list, and
-- SN monitoring is enabled in config (at least one category checked).
+A separator line appears above the block: `--- Reserved for technician ---`.
 
 If you change category to a non-monitored one, the block **hides** — saved data remains in the database.
 
@@ -93,81 +102,59 @@ If you change category to a non-monitored one, the block **hides** — saved dat
 
 **External labour:** partner name, invoice no., partner cost, travel cost, distance (km).
 
-**Total cost:** computed, read-only on form — used on the **service card**.
+**Total cost:** computed, read-only — used on the **service card** (computers).
 
 ### 4.2 Closing a ticket (monitored category)
 
-Before setting status to **closed/solved**, fill:
+Before **closed/solved**, fill mandatory intervention fields (solution type, labour type, costs per rules).
 
-| Labour type | Required on close |
-|-------------|-------------------|
-| All | Solution type, labour type |
-| Internal | Labour cost, hours worked |
-| External | Partner cost (and related rules) |
-
-GLPI blocks closure if mandatory intervention data is missing.
+GLPI blocks closure if data is missing.
 
 ### 4.3 Linking equipment
 
-Use **Items** on the ticket to link the **Computer**. Service card totals include intervention costs from tickets linked to that computer.
+Use **Items** on the ticket to link a **Computer**. Service card totals use interventions from tickets linked to that computer.
 
 ---
 
-## 5. Service card
+## 5. Service card (computers only)
 
-Path: open a **Computer** → tab **Service card**.
+Path: **Assets → Computers** → open a computer → tab **Service card**.
 
 ### 5.1 On-screen content
 
-- **Equipment** — core + plugin fields (serial, location, acquisition, warranty, comment).
-- **Repair cost summary** — sum of intervention costs vs **acquisition price** and admin **threshold %**.
-  - Green: below threshold.
-  - Red: at/above threshold — consider replacement.
-- **Associated tickets** — ID, title, category, dates, cost, warranty flag.
+- Equipment + plugin fields, repair cost summary vs acquisition and threshold %, associated tickets.
 
-### 5.2 PDF document
+### 5.2 PDF
 
-- **Generate document** — builds PDF (banner + data), attaches to computer **Documents**.
-- **Download latest** — quick link to the most recent PDF.
+- **Generate document** — PDF with banner, attached to computer **Documents**.
+- **Download latest** — most recent PDF.
 
-Regenerate after significant ticket/cost changes.
+### 5.3 Threshold
 
-### 5.3 Using the threshold
-
-Administrators set the replacement threshold in plugin config (default 30%). Use the alert as a **decision aid**, not an automatic workflow.
+Administrators set replacement threshold % in plugin config (default 30%).
 
 ---
 
-## 6. Helpdesk interface (optional)
-
-If you also create tickets in the **helpdesk** (non-Form) interface:
-
-- Monitored categories show **Serial number** + **Check SN**.
-- Same logic as self-service: found → link; not found → message with registration guidance.
-
-Central interface tickets use the intervention block instead of this SN widget on create.
-
----
-
-## 7. Daily checklist
+## 6. Daily checklist
 
 | Task | Action |
 |------|--------|
-| New self-service ticket | Read equipment follow-up; confirm link and category |
+| New ticket with serial | Confirm link and equipment follow-up |
 | Work in progress | Update ticket as usual |
 | Before close | Complete intervention block |
-| New computer | Fill acquisition, warranty, position |
-| High repair spend | Open service card; consider PDF for audit |
+| New / updated asset | Fill acquisition, warranty, position |
+| High repair spend (computer) | Open service card; export PDF if needed |
 
 ---
 
-## 8. Support
+## 7. Support
 
 Escalate to administrator if:
 
-- Intervention block missing for a category that should be monitored
-- Serial exists but form/ticket did not link
-- Service card totals look wrong
+- Serial block missing for a monitored category
+- Serial exists but ticket did not link
+- Asset save blocked unexpectedly on ticket create only (report steps)
+- Service card totals wrong
 - PDF generation fails
 
-Log file: `files/_log/plugin_auchanequipment.log`
+Log: `files/_log/plugin_auchanequipment.log`

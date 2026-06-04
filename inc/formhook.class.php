@@ -4,9 +4,14 @@ class PluginAuchanequipmentFormhook
 {
     private static bool $ticketFormRendered = false;
 
-    /**
-     * Ticket intervention fields - rendered inside the ITIL properties form (fields_panel).
-     */
+    public static function preItemForm(array $params): void
+    {
+        $item = $params['item'] ?? null;
+        if ($item instanceof Ticket) {
+            PluginAuchanequipmentTickethook::showSerialNumberBlock($item);
+        }
+    }
+
     public static function postItemForm(array $params): void
     {
         $item = $params['item'] ?? null;
@@ -14,12 +19,9 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        if ($item instanceof Computer) {
-            if (!PluginAuchanequipmentFormui::shouldShowComputerForm($item)) {
-                return;
-            }
+        if (PluginAuchanequipmentFormui::shouldShowAssetForm($item)) {
             $canedit = $item->canEdit($item->fields['id'] ?? -1);
-            PluginAuchanequipmentComputerfield::showOnComputerForm($item, $canedit);
+            PluginAuchanequipmentComputerfield::showOnAssetForm($item, $canedit);
 
             return;
         }
@@ -29,14 +31,6 @@ class PluginAuchanequipmentFormhook
         }
 
         if (self::$ticketFormRendered) {
-            return;
-        }
-
-        if (Session::getCurrentInterface() === 'helpdesk') {
-            if ((int) $item->getID() === 0 && $item->canCreate()) {
-                PluginAuchanequipmentHelpdesktickethook::postItemForm($item, true);
-            }
-
             return;
         }
 
@@ -52,6 +46,10 @@ class PluginAuchanequipmentFormhook
         $canedit = $item->canEdit($item->fields['id'] ?? -1);
         $visible = PluginAuchanequipmentFormui::shouldShowTicketForm($item);
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
+
+        if ($visible) {
+            PluginAuchanequipmentTickethook::renderTechnicianSeparator();
+        }
 
         echo '<div id="auchan-ticket-scope" class="w-100"'
             . ($visible ? '' : ' style="display:none;"')
@@ -71,18 +69,22 @@ class PluginAuchanequipmentFormhook
      */
     public static function preTicketAdd(Ticket $ticket)
     {
-        return PluginAuchanequipmentFormanswerhook::preTicketAdd($ticket);
+        return PluginAuchanequipmentTickethook::preTicketAdd($ticket);
     }
 
     /**
      * @return array<string, mixed>|false
      */
-    public static function preComputerAdd(Computer $computer)
+    public static function preAssetAdd(CommonDBTM $item)
     {
-        $input  = $computer->input ?? [];
-        $result = self::validateComputerInput($input);
+        if (!PluginAuchanequipmentFormui::isSupportedAsset($item)) {
+            return $item->input ?? [];
+        }
+
+        $input = is_array($item->input ?? null) ? $item->input : [];
+        $result = self::validateAssetInput($input);
         if ($result === false) {
-            $computer->input = false;
+            $item->input = false;
 
             return false;
         }
@@ -93,28 +95,41 @@ class PluginAuchanequipmentFormhook
     /**
      * @return array<string, mixed>|false
      */
-    public static function preComputerUpdate(Computer $computer)
+    public static function preAssetUpdate(CommonDBTM $item)
     {
-        $input = is_array($computer->input ?? null) ? $computer->input : [];
+        if (!PluginAuchanequipmentFormui::isSupportedAsset($item)) {
+            return $item->input ?? [];
+        }
 
-        $result = self::validateComputerInput($input);
+        $input = is_array($item->input ?? null) ? $item->input : [];
+        $post  = self::collectRequestData($item);
+
+        $result = self::validateAssetInput($input);
         if ($result === false) {
-            $computer->input = false;
+            $item->input = false;
 
             return false;
         }
 
+        self::tryPersistAssetFields($item, $post);
+
         return $input;
     }
 
-    public static function postComputerAdd(Computer $computer): void
+    public static function postAssetAdd(CommonDBTM $item): void
     {
-        self::persistComputer($computer);
+        if (!PluginAuchanequipmentFormui::isSupportedAsset($item)) {
+            return;
+        }
+        self::persistAsset($item);
     }
 
-    public static function postComputerUpdate(Computer $computer): void
+    public static function postAssetUpdate(CommonDBTM $item): void
     {
-        self::persistComputer($computer);
+        if (!PluginAuchanequipmentFormui::isSupportedAsset($item)) {
+            return;
+        }
+        self::persistAsset($item);
     }
 
     /**
@@ -152,14 +167,7 @@ class PluginAuchanequipmentFormhook
 
     public static function postTicketAdd(Ticket $ticket): void
     {
-        if (Session::getCurrentInterface() === 'helpdesk') {
-            PluginAuchanequipmentHelpdesktickethook::postTicketAdd($ticket);
-        }
-        if (PluginAuchanequipmentFormanswerhook::isFormSubmissionContext()) {
-            PluginAuchanequipmentFormanswerhook::postTicketAdd($ticket);
-        } else {
-            PluginAuchanequipmentComputerstatus::deferStatusUpdate((int) $ticket->getID());
-        }
+        PluginAuchanequipmentTickethook::postTicketAdd($ticket);
         PluginAuchanequipmentCategorymanagernotify::deferNotifyForTicket((int) $ticket->getID());
         self::tryPersistTicketIntervention($ticket, self::collectRequestData($ticket));
     }
@@ -193,14 +201,14 @@ class PluginAuchanequipmentFormhook
      * @param array<string, mixed> $input
      * @return array<string, mixed>|false
      */
-    private static function validateComputerInput(array $input)
+    private static function validateAssetInput(array $input)
     {
         if (!Session::getLoginUserID() || Session::getCurrentInterface() !== 'central') {
             return $input;
         }
         $request = array_merge($_POST, $_REQUEST, $input);
-        if (!PluginAuchanequipmentComputerfield::hasAuchanPostData($input)
-            && !PluginAuchanequipmentComputerfield::hasAuchanPostData($request)) {
+        if (!PluginAuchanequipmentComputerfield::hasAssetFieldPostData($input)
+            && !PluginAuchanequipmentComputerfield::hasAssetFieldPostData($request)) {
             return $input;
         }
         $post = $request;
@@ -212,33 +220,34 @@ class PluginAuchanequipmentFormhook
         return $input;
     }
 
-    private static function persistComputer(Computer $computer): void
+    private static function persistAsset(CommonDBTM $item): void
     {
-        self::tryPersistComputerFields($computer, self::collectRequestData($computer));
+        self::tryPersistAssetFields($item, self::collectRequestData($item));
     }
 
     /**
      * @param array<string, mixed> $post
      */
-    private static function tryPersistComputerFields(Computer $computer, array $post): void
+    private static function tryPersistAssetFields(CommonDBTM $item, array $post): void
     {
-        $id = (int) $computer->getID();
-        if ($id <= 0) {
+        $id = (int) $item->getID();
+        if ($id <= 0 || !PluginAuchanequipmentFormui::isSupportedAsset($item)) {
             return;
         }
 
         $post = PluginAuchanequipmentComputerfield::normalizePost($post);
-        if (!PluginAuchanequipmentComputerfield::hasAuchanPostData($post)) {
+        if (!PluginAuchanequipmentComputerfield::hasAssetFieldPostData($post)) {
             return;
         }
 
-        if (PluginAuchanequipmentComputerfield::saveForComputer($id, $post)) {
+        $itemtype = $item::getType();
+        if (PluginAuchanequipmentComputerfield::saveForAsset($itemtype, $id, $post)) {
             PluginAuchanequipmentPluginlog::info(
-                sprintf('Computer custom fields saved for computer #%d.', $id)
+                sprintf('Asset custom fields saved for %s #%d.', $itemtype, $id)
             );
         } else {
             PluginAuchanequipmentPluginlog::error(
-                sprintf('Computer custom fields save failed for computer #%d.', $id)
+                sprintf('Asset custom fields save failed for %s #%d.', $itemtype, $id)
             );
         }
     }

@@ -132,7 +132,7 @@
                 <div class="row g-3">
                     <div class="col-12">
                         <p class="small text-muted mb-2">
-                            {{ __('For tickets created from the self-service form, the serial number is checked only when the ticket category is one of the categories checked below. Form IDs and question IDs are defined in the plugin code (formconfig.class.php).', 'auchanequipment') }}
+                            {{ __('On ticket creation, the serial number field is shown and mandatory only when the ticket category is one of the categories checked below.', 'auchanequipment') }}
                         </p>
                         <div class="border rounded p-3 auchanequipment-config__category-list">
                             {% if all_categories is empty %}
@@ -364,14 +364,14 @@
                     <i class="ti ti-file-upload fa-2x"></i>
                 </div>
                 <div class="auchanequipment-config__head-main">
-                    <h2 class="auchanequipment-config__section-title">{{ __('FAR CSV import (Computers)', 'auchanequipment') }}</h2>
+                    <h2 class="auchanequipment-config__section-title">{{ __('FAR CSV import', 'auchanequipment') }}</h2>
                 </div>
             </div>
             <div class="card-body auchanequipment-config__section-body rounded-0">
                 <div class="row g-3">
                     <div class="col-12">
                         <p class="small text-muted mb-2">
-                            {{ __('Map each CSV column header to a computer field. Location uses two columns: store and position in store (combined as "Store > Position"). Serial and computer model are required. Entity = your current active entity. Same serial in that entity = update.', 'auchanequipment') }}
+                            {{ __('Choose the GLPI asset type, map each CSV column header to an asset field, then import. Location uses two columns: store and position in store (combined as "Store > Position"). Serial and model are required. Duplicate serial numbers in the same file are skipped. Entity = your current active entity. Same serial in that entity = update.', 'auchanequipment') }}
                         </p>
                         <p class="mb-0">
                             <span class="form-label d-inline">{{ __('Active entity', 'auchanequipment') }}</span>:
@@ -385,10 +385,21 @@
                             </span>
                         </p>
                     </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label" for="far_csv_asset_type">{{ __('Asset type', 'auchanequipment') }}</label>
+                        <select class="form-select"
+                                id="far_csv_asset_type"
+                                name="far_csv_asset_type"
+                                {% if not can_write %}disabled{% endif %}>
+                            {% for type_key, type_label in far_csv_asset_type_choices %}
+                                <option value="{{ type_key }}"{% if far_csv_asset_type == type_key %} selected{% endif %}>{{ type_label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     <div class="col-12">
                         <div class="row g-2 mb-2 d-none d-md-flex small text-muted fw-semibold">
                             <div class="col-md-5">{{ __('CSV column header', 'auchanequipment') }}</div>
-                            <div class="col-md-5">{{ __('Computer field', 'auchanequipment') }}</div>
+                            <div class="col-md-5">{{ __('Asset field', 'auchanequipment') }}</div>
                             <div class="col-md-2"></div>
                         </div>
                         <div id="far-csv-mapping-rows">
@@ -404,7 +415,7 @@
                                                {% if not can_write %}disabled{% endif %}>
                                     </div>
                                     <div class="col-md-5">
-                                        <label class="form-label d-md-none small text-muted">{{ __('Computer field', 'auchanequipment') }}</label>
+                                        <label class="form-label d-md-none small text-muted">{{ __('Asset field', 'auchanequipment') }}</label>
                                         <select class="form-select"
                                                 name="far_csv_mappings[{{ loop.index0 }}][field_key]"
                                                 {% if not can_write %}disabled{% endif %}>
@@ -466,7 +477,7 @@
                     <input type="text" class="form-control" data-field="csv_column" placeholder="{{ __('e.g. Serial number', 'auchanequipment') }}">
                 </div>
                 <div class="col-md-5">
-                    <label class="form-label d-md-none small text-muted">{{ __('Computer field', 'auchanequipment') }}</label>
+                    <label class="form-label d-md-none small text-muted">{{ __('Asset field', 'auchanequipment') }}</label>
                     <select class="form-select" data-field="field_key">
                         <option value="">{{ __('- Select field -', 'auchanequipment') }}</option>
                         {% for field_key, field_label in far_csv_field_choices %}
@@ -482,12 +493,60 @@
             </div>
         </template>
         <script>
+        window.AUCHAN_FAR_FIELD_CHOICES = {{ far_csv_choices_by_type|json_encode|raw }};
+        window.AUCHAN_FAR_SELECT_PLACEHOLDER = {{ __('- Select field -', 'auchanequipment')|json_encode|raw }};
         (function () {
             const container = document.getElementById('far-csv-mapping-rows');
             const template = document.getElementById('far-csv-mapping-row-template');
             const addBtn = document.getElementById('add-far-mapping-row');
+            const assetTypeSelect = document.getElementById('far_csv_asset_type');
             if (!container || !template || !addBtn) {
                 return;
+            }
+
+            function getFieldChoicesForAssetType(type) {
+                const all = window.AUCHAN_FAR_FIELD_CHOICES || {};
+                return all[type] || all['Computer'] || {};
+            }
+
+            function buildFieldOptions(selectedValue) {
+                const type = assetTypeSelect ? assetTypeSelect.value : 'Computer';
+                const choices = getFieldChoicesForAssetType(type);
+                let html = '<option value="">' + (window.AUCHAN_FAR_SELECT_PLACEHOLDER || '') + '</option>';
+                Object.keys(choices).forEach(function (key) {
+                    const label = choices[key];
+                    const sel = key === selectedValue ? ' selected' : '';
+                    html += '<option value="' + key.replace(/"/g, '&quot;') + '"' + sel + '>' + label + '</option>';
+                });
+                return html;
+            }
+
+            function applyAssetTypeToFieldSelect(select, preserveValue) {
+                if (!select) {
+                    return;
+                }
+                const current = preserveValue ? select.value : '';
+                select.innerHTML = buildFieldOptions(current);
+                if (preserveValue && current && !select.querySelector('option[value="' + CSS.escape(current) + '"]')) {
+                    select.value = '';
+                }
+            }
+
+            function refreshAllFieldSelects(resetValues) {
+                container.querySelectorAll('select[name*="field_key"], select[data-field="field_key"]').forEach(function (sel) {
+                    applyAssetTypeToFieldSelect(sel, !resetValues);
+                });
+                if (template.content) {
+                    const tplSelect = template.content.querySelector('select[data-field="field_key"]');
+                    applyAssetTypeToFieldSelect(tplSelect, false);
+                }
+                refreshFarFieldOptions();
+            }
+
+            if (assetTypeSelect) {
+                assetTypeSelect.addEventListener('change', function () {
+                    refreshAllFieldSelects(true);
+                });
             }
 
             function reindexFarRows() {
@@ -562,6 +621,8 @@
                 reindexFarRows();
                 const last = container.querySelector('.far-csv-mapping-row:last-child');
                 if (last) {
+                    const fieldSel = last.querySelector('[data-field="field_key"]') || last.querySelector('select[name*="field_key"]');
+                    applyAssetTypeToFieldSelect(fieldSel, false);
                     bindFarRemove(last);
                     bindFarFieldChange(last);
                 }
@@ -572,7 +633,7 @@
                 bindFarRemove(row);
                 bindFarFieldChange(row);
             });
-            refreshFarFieldOptions();
+            refreshAllFieldSelects(false);
         })();
         </script>
     {% endif %}

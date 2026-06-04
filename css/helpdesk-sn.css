@@ -1,11 +1,11 @@
-#auchan_sn_block .input-group {
+#auchan_sn_block .form-control {
     max-width: 32rem;
 }
 
-#auchan_sn_feedback .alert {
-    font-size: 0.95rem;
+#auchan_sn_block .required {
+    color: var(--tblr-danger, #d63939);
 }
 
-#auchan_sn_feedback {
-    max-width: 40rem;
+.auchan-ticket-separator hr {
+    border-color: #c5d9ec;
 }

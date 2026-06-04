@@ -87,23 +87,38 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         $mappings  = PluginAuchanequipmentFarcsvconfig::getMappings();
-        $headerMap = PluginAuchanequipmentFarcsvconfig::buildHeaderIndexMap($headerRow, $mappings);
-        foreach (PluginAuchanequipmentFarcsvconfig::validateHeaderMap($headerMap, $headerRow) as $msg) {
+        $assetType = PluginAuchanequipmentFarcsvconfig::getAssetType();
+        $headerMap = PluginAuchanequipmentFarcsvconfig::buildHeaderIndexMap($headerRow, $mappings, $assetType);
+        foreach (PluginAuchanequipmentFarcsvconfig::validateHeaderMap($headerMap, $headerRow, $assetType) as $msg) {
             fclose($fh);
             $out['errors'][] = $msg;
 
             return $out;
         }
 
-        $line      = 1;
-        $dataRows  = 0;
+        $serialKey         = PluginAuchanequipmentFarcsvconfig::getSerialFieldKey($assetType);
+        $duplicateSerials  = self::collectDuplicateSerialsInFile($fh, $delimiter, $headerMap, $serialKey);
+        $reportedDupSerial = [];
+
+        $line     = 1;
+        $dataRows = 0;
         while (($row = fgetcsv($fh, 0, $delimiter)) !== false) {
             $line++;
             if (self::rowIsEmpty($row)) {
                 continue;
             }
             $dataRows++;
-            self::importCsvRow($row, $headerRow, $headerMap, $entities_id, $line, $out);
+            self::importCsvRow(
+                $row,
+                $headerRow,
+                $headerMap,
+                $entities_id,
+                $assetType,
+                $line,
+                $duplicateSerials,
+                $reportedDupSerial,
+                $out
+            );
         }
 
         fclose($fh);
@@ -116,9 +131,64 @@ class PluginAuchanequipmentFarCsvImport
     }
 
     /**
+     * @param resource $fh
+     * @param array<string, int|null> $headerMap
+     * @return array<string, true> serial => true for duplicates in file
+     */
+    private static function collectDuplicateSerialsInFile($fh, string $delimiter, array $headerMap, string $serialFieldKey): array
+    {
+        $pos = ftell($fh);
+        if ($pos === false) {
+            return [];
+        }
+
+        $counts = [];
+        while (($row = fgetcsv($fh, 0, $delimiter)) !== false) {
+            if (self::rowIsEmpty($row)) {
+                continue;
+            }
+            $serial = self::readMappedCell($row, $headerMap, $serialFieldKey);
+            if ($serial === '') {
+                continue;
+            }
+            if (!isset($counts[$serial])) {
+                $counts[$serial] = 0;
+            }
+            $counts[$serial]++;
+        }
+
+        fseek($fh, $pos);
+
+        $duplicates = [];
+        foreach ($counts as $serial => $count) {
+            if ($count > 1) {
+                $duplicates[$serial] = true;
+            }
+        }
+
+        return $duplicates;
+    }
+
+    /**
+     * @param list<string|null> $row
+     * @param array<string, int|null> $headerMap
+     */
+    private static function readMappedCell(array $row, array $headerMap, string $fieldKey): string
+    {
+        $idx = $headerMap[$fieldKey] ?? null;
+        if ($idx === null || !isset($row[$idx])) {
+            return '';
+        }
+
+        return trim((string) $row[$idx]);
+    }
+
+    /**
      * @param list<string|null> $row
      * @param list<string> $headerRow
      * @param array<string, int|null> $headerMap
+     * @param array<string, true> $duplicateSerials
+     * @param array<string, true> $reportedDupSerial
      * @param array{created:int,updated:int,skipped:int,models_created:int,locations_created:int,errors:list<string>} $out
      */
     private static function importCsvRow(
@@ -126,7 +196,10 @@ class PluginAuchanequipmentFarCsvImport
         array $headerRow,
         array $headerMap,
         int $entities_id,
+        string $assetType,
         int $line,
+        array $duplicateSerials,
+        array &$reportedDupSerial,
         array &$out
     ): void {
         global $DB;
@@ -141,19 +214,42 @@ class PluginAuchanequipmentFarCsvImport
             return;
         }
 
-        $cell = static function (string $fieldKey) use ($row, $headerMap): string {
-            $idx = $headerMap[$fieldKey] ?? null;
-            if ($idx === null || !isset($row[$idx])) {
-                return '';
-            }
+        $def = PluginAuchanequipmentFarcsvconfig::getAssetDefinition($assetType);
+        if ($def === null) {
+            $out['skipped']++;
+            $out['errors'][] = sprintf(__('Line %d: unsupported asset type, skipped.', 'auchanequipment'), $line);
 
-            return trim((string) $row[$idx]);
+            return;
+        }
+
+        $prefix     = (string) $def['field_prefix'];
+        $modelCol   = (string) $def['model_column'];
+        $modelKey   = $prefix . '.' . $modelCol;
+        $serialKey  = $prefix . '.serial';
+        $assetClass = (string) $def['itemtype'];
+        $assetTable = (string) $def['table'];
+
+        $cell = static function (string $fieldKey) use ($row, $headerMap): string {
+            return self::readMappedCell($row, $headerMap, $fieldKey);
         };
 
-        $serial = $cell('computer.serial');
+        $serial = $cell($serialKey);
         if ($serial === '') {
             $out['skipped']++;
             $out['errors'][] = sprintf(__('Line %d: empty serial, skipped.', 'auchanequipment'), $line);
+
+            return;
+        }
+
+        if (isset($duplicateSerials[$serial])) {
+            $out['skipped']++;
+            if (!isset($reportedDupSerial[$serial])) {
+                $out['errors'][] = sprintf(
+                    __('Serial number %s is duplicated in this file. Fix it and re-upload the CSV.', 'auchanequipment'),
+                    $serial
+                );
+                $reportedDupSerial[$serial] = true;
+            }
 
             return;
         }
@@ -187,16 +283,19 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         $input = [
-            'name'                 => $serial,
-            'serial'               => $serial,
-            'entities_id'          => $entities_id,
-            'locations_id'         => $locResult['id'],
-            'users_id'             => 0,
-            'autoupdatesystems_id' => 0,
-            'states_id'            => 0,
+            'name'          => $serial,
+            'serial'        => $serial,
+            'entities_id'   => $entities_id,
+            'locations_id'  => $locResult['id'],
+            'users_id'      => 0,
+            'states_id'     => 0,
         ];
+        if ($assetType === 'Computer') {
+            $input['autoupdatesystems_id'] = 0;
+        }
 
         $pluginPost = [];
+        $assetPrefix = $prefix . '.';
 
         foreach ($headerMap as $fieldKey => $idx) {
             if ($idx === null) {
@@ -211,12 +310,12 @@ class PluginAuchanequipmentFarCsvImport
                 continue;
             }
 
-            if ($fieldKey === 'computer.computermodels_id') {
-                $modelResult = self::resolveOrCreateComputerModelId($value);
+            if ($fieldKey === $modelKey) {
+                $modelResult = self::resolveOrCreateModelId($value, (string) $def['model_class']);
                 if ($modelResult['id'] === null) {
                     $out['skipped']++;
                     $out['errors'][] = sprintf(
-                        __('Line %d: could not create computer model "%s".', 'auchanequipment'),
+                        __('Line %d: could not create model "%s".', 'auchanequipment'),
                         $line,
                         $value
                     ) . ($modelResult['error'] !== '' ? ' ' . $modelResult['error'] : '');
@@ -226,12 +325,12 @@ class PluginAuchanequipmentFarCsvImport
                 if ($modelResult['created']) {
                     $out['models_created']++;
                 }
-                $input['computermodels_id'] = $modelResult['id'];
+                $input[$modelCol] = $modelResult['id'];
                 continue;
             }
 
-            if (str_starts_with($fieldKey, 'computer.')) {
-                $column = substr($fieldKey, strlen('computer.'));
+            if (str_starts_with($fieldKey, $assetPrefix)) {
+                $column = substr($fieldKey, strlen($assetPrefix));
                 if ($column === 'serial' || $column === 'entities_id') {
                     continue;
                 }
@@ -265,7 +364,7 @@ class PluginAuchanequipmentFarCsvImport
             }
         }
 
-        if (!isset($input['computermodels_id'])) {
+        if (!isset($input[$modelCol])) {
             $out['skipped']++;
             $out['errors'][] = sprintf(__('Line %d: empty model, skipped.', 'auchanequipment'), $line);
 
@@ -276,12 +375,20 @@ class PluginAuchanequipmentFarCsvImport
             $input['comment'] = '';
         }
 
-        $computer = new Computer();
-        $found    = false;
+        if (!class_exists($assetClass)) {
+            $out['skipped']++;
+            $out['errors'][] = sprintf(__('Line %d: asset class unavailable, skipped.', 'auchanequipment'), $line);
+
+            return;
+        }
+
+        /** @var CommonDBTM $asset */
+        $asset = new $assetClass();
+        $found = false;
         foreach (
             $DB->request([
                 'SELECT' => ['id'],
-                'FROM'   => 'glpi_computers',
+                'FROM'   => $assetTable,
                 'WHERE'  => [
                     'serial'      => $serial,
                     'entities_id' => $entities_id,
@@ -290,17 +397,17 @@ class PluginAuchanequipmentFarCsvImport
                 'LIMIT'  => 1,
             ]) as $r
         ) {
-            if ($computer->getFromDB((int) $r['id'])) {
+            if ($asset->getFromDB((int) $r['id'])) {
                 $found = true;
             }
             break;
         }
 
-        $computersId = 0;
+        $assetId = 0;
         if ($found) {
-            $input['id'] = $computer->getID();
-            $computersId = (int) $computer->getID();
-            if ($computer->update($input)) {
+            $input['id'] = $asset->getID();
+            $assetId     = (int) $asset->getID();
+            if ($asset->update($input)) {
                 $out['updated']++;
             } else {
                 $out['skipped']++;
@@ -308,8 +415,8 @@ class PluginAuchanequipmentFarCsvImport
 
                 return;
             }
-        } elseif ($newId = $computer->add($input)) {
-            $computersId = (int) $newId;
+        } elseif ($newId = $asset->add($input)) {
+            $assetId = (int) $newId;
             $out['created']++;
         } else {
             $out['skipped']++;
@@ -318,8 +425,8 @@ class PluginAuchanequipmentFarCsvImport
             return;
         }
 
-        if ($pluginPost !== [] && $computersId > 0) {
-            PluginAuchanequipmentComputerfield::saveForComputer($computersId, $pluginPost);
+        if ($pluginPost !== [] && $assetId > 0) {
+            PluginAuchanequipmentComputerfield::saveForAsset($assetType, $assetId, $pluginPost);
         }
     }
 
@@ -353,17 +460,27 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         $tableMap = [
-            'computermodels_id'    => 'glpi_computermodels',
-            'computertypes_id'     => 'glpi_computertypes',
-            'manufacturers_id'     => 'glpi_manufacturers',
-            'states_id'            => 'glpi_states',
-            'users_id'             => 'glpi_users',
-            'users_id_tech'        => 'glpi_users',
-            'groups_id'            => 'glpi_groups',
-            'groups_id_tech'       => 'glpi_groups',
-            'locations_id'         => 'glpi_locations',
-            'networks_id'          => 'glpi_networks',
-            'autoupdatesystems_id' => 'glpi_autoupdatesystems',
+            'computermodels_id'           => 'glpi_computermodels',
+            'computertypes_id'            => 'glpi_computertypes',
+            'monitormodels_id'            => 'glpi_monitormodels',
+            'monitortypes_id'             => 'glpi_monitortypes',
+            'printermodels_id'            => 'glpi_printermodels',
+            'printertypes_id'             => 'glpi_printertypes',
+            'phonemodels_id'              => 'glpi_phonemodels',
+            'phonetypes_id'               => 'glpi_phonetypes',
+            'networkequipmentmodels_id'   => 'glpi_networkequipmentmodels',
+            'networkequipmenttypes_id'    => 'glpi_networkequipmenttypes',
+            'peripheralmodels_id'         => 'glpi_peripheralmodels',
+            'peripheraltypes_id'          => 'glpi_peripheraltypes',
+            'manufacturers_id'            => 'glpi_manufacturers',
+            'states_id'                   => 'glpi_states',
+            'users_id'                    => 'glpi_users',
+            'users_id_tech'               => 'glpi_users',
+            'groups_id'                   => 'glpi_groups',
+            'groups_id_tech'              => 'glpi_groups',
+            'locations_id'                => 'glpi_locations',
+            'networks_id'                 => 'glpi_networks',
+            'autoupdatesystems_id'        => 'glpi_autoupdatesystems',
         ];
 
         if (!isset($tableMap[$column])) {
@@ -584,41 +701,56 @@ class PluginAuchanequipmentFarCsvImport
     /**
      * @return array{id:?int,created:bool,error:string}
      */
-    public static function resolveOrCreateComputerModelId(string $name): array
+    public static function resolveOrCreateModelId(string $name, string $modelClass): array
     {
         $result = ['id' => null, 'created' => false, 'error' => ''];
 
-        $existing = self::findComputerModelId($name);
-        if ($existing !== null) {
-            $result['id'] = $existing;
+        if ($name === '' || !class_exists($modelClass)) {
+            $result['error'] = __('invalid model class', 'auchanequipment');
+
             return $result;
         }
 
-        $model = new ComputerModel();
+        $existing = self::findModelIdByName($name, $modelClass);
+        if ($existing !== null) {
+            $result['id'] = $existing;
+
+            return $result;
+        }
+
+        /** @var CommonDropdown $model */
+        $model = new $modelClass();
         $newId = $model->add(['name' => $name]);
         if ($newId) {
             $result['id']      = (int) $newId;
             $result['created'] = true;
+
             return $result;
         }
 
         $result['error'] = __('add failed', 'auchanequipment');
+
         return $result;
     }
 
-    public static function findComputerModelId(string $name): ?int
+    public static function findModelIdByName(string $name, string $modelClass): ?int
     {
         global $DB;
 
-        $m = new ComputerModel();
-        if ($m->getFromDBByCrit(['name' => $name])) {
-            return (int) $m->getID();
+        if (!class_exists($modelClass)) {
+            return null;
         }
 
+        $model = new $modelClass();
+        if ($model->getFromDBByCrit(['name' => $name])) {
+            return (int) $model->getID();
+        }
+
+        $table = $model->getTable();
         foreach (
             $DB->request([
                 'SELECT' => ['id'],
-                'FROM'   => 'glpi_computermodels',
+                'FROM'   => $table,
                 'WHERE'  => ['name' => $name],
                 'LIMIT'  => 1,
             ]) as $r
@@ -627,5 +759,18 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         return null;
+    }
+
+    /**
+     * @return array{id:?int,created:bool,error:string}
+     */
+    public static function resolveOrCreateComputerModelId(string $name): array
+    {
+        return self::resolveOrCreateModelId($name, 'ComputerModel');
+    }
+
+    public static function findComputerModelId(string $name): ?int
+    {
+        return self::findModelIdByName($name, 'ComputerModel');
     }
 }
