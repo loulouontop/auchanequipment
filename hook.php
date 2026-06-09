@@ -28,12 +28,9 @@ function plugin_auchanequipment_install(array $params = []): bool
 
 
 
-    if (is_readable(__DIR__ . '/inc/dropdownseed.class.php')) {
-
-        require_once __DIR__ . '/inc/dropdownseed.class.php';
-
+    if (function_exists('plugin_auchanequipment_load_dropdownseed')
+        && plugin_auchanequipment_load_dropdownseed()) {
         PluginAuchanequipmentDropdownseed::seedDefaults();
-
     }
 
     if (is_readable(__DIR__ . '/inc/pluginconfig.class.php')) {
@@ -45,7 +42,41 @@ function plugin_auchanequipment_install(array $params = []): bool
 
 }
 
+function plugin_auchanequipment_upgrade($version): bool
+{
+    global $DB;
 
+    if (is_readable(__DIR__ . '/install/install.sql')) {
+        foreach (explode(';', (string) file_get_contents(__DIR__ . '/install/install.sql')) as $query) {
+            $query = trim($query);
+            if ($query !== '') {
+                $DB->doQuery($query);
+            }
+        }
+    }
+
+    if (function_exists('plugin_auchanequipment_load_dropdownseed')
+        && plugin_auchanequipment_load_dropdownseed()) {
+        PluginAuchanequipmentDropdownseed::seedDefaults();
+    }
+
+    if (is_readable(__DIR__ . '/inc/pluginconfig.class.php')) {
+        require_once __DIR__ . '/inc/pluginconfig.class.php';
+        if (class_exists('PluginAuchanequipmentPluginconfig', false)) {
+            PluginAuchanequipmentPluginconfig::seedDefaults();
+        }
+    }
+
+    if (is_readable(__DIR__ . '/inc/computerfield.class.php')) {
+        require_once __DIR__ . '/inc/computerfield.class.php';
+        if (class_exists('PluginAuchanequipmentComputerfield', false)
+            && $DB->tableExists('glpi_plugin_auchanequipment_computerfields')) {
+            PluginAuchanequipmentComputerfield::ensureSchema();
+        }
+    }
+
+    return true;
+}
 
 function plugin_auchanequipment_uninstall(): bool
 

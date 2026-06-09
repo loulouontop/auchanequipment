@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.0.0');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.1.0');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -52,6 +52,22 @@ function plugin_auchanequipment_bootstrap(): void
     $loaded = true;
 }
 
+/**
+ * Load dropdown seed helper and its CommonDropdown dependencies (explicit require for UAT/Linux deploys).
+ */
+function plugin_auchanequipment_load_dropdownseed(): bool
+{
+    foreach (['solutiontype', 'labourtype', 'warrantyanswer', 'dropdownseed'] as $file) {
+        $path = __DIR__ . '/inc/' . $file . '.class.php';
+        if (!is_file($path)) {
+            return false;
+        }
+        require_once $path;
+    }
+
+    return class_exists('PluginAuchanequipmentDropdownseed', false);
+}
+
 function plugin_init_auchanequipment(): void
 {
     global $PLUGIN_HOOKS, $DB;
@@ -72,7 +88,8 @@ function plugin_init_auchanequipment(): void
             || !$DB->tableExists('glpi_plugin_auchanequipment_pluginconfig'))
         && is_readable(__DIR__ . '/install/install.sql')) {
         plugin_auchanequipment_install();
-    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_solutiontypes')) {
+    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_solutiontypes')
+        && plugin_auchanequipment_load_dropdownseed()) {
         PluginAuchanequipmentDropdownseed::seedDefaults();
     }
 
@@ -164,8 +181,8 @@ function plugin_version_auchanequipment(): array
     return [
         'name'           => 'Auchan Equipment Management',
         'version'        => PLUGIN_AUCHANEQUIPMENT_VERSION,
-        'author'         => 'Lokmane Benaziza',
-        'license'        => 'Proprietary',
+        'author'         => 'Lokmane BENAZIZA',
+        'license'        => 'Auchan RO',
         'homepage'       => '',
         'minGlpiVersion' => PLUGIN_AUCHANEQUIPMENT_MIN_GLPI,
         'requirements'   => [
