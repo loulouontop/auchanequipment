@@ -352,7 +352,7 @@ class PluginAuchanequipmentFarCsvImport
             if (str_starts_with($fieldKey, 'plugin.')) {
                 $pluginField = substr($fieldKey, strlen('plugin.'));
                 if ($pluginField === 'position_id') {
-                    $pluginPost['auchan_position_id'] = self::resolvePositionIdFromValue($value);
+                    $pluginPost['auchan_position_id'] = self::resolveOrCreatePositionIdFromValue($value);
                 } elseif ($pluginField === 'warranty_expiry_date') {
                     $normalized = PluginAuchanequipmentFormui::normalizeDateToYmd($value);
                     if ($normalized !== null) {
@@ -362,6 +362,10 @@ class PluginAuchanequipmentFarCsvImport
                     $pluginPost['auchan_' . $pluginField] = $value;
                 }
             }
+        }
+
+        if ((int) ($pluginPost['auchan_position_id'] ?? 0) <= 0 && $positionName !== '') {
+            $pluginPost['auchan_position_id'] = self::resolveOrCreatePositionIdFromValue($positionName);
         }
 
         if (!isset($input[$modelCol])) {
@@ -430,10 +434,23 @@ class PluginAuchanequipmentFarCsvImport
         }
     }
 
-    public static function resolvePositionIdFromValue(string $value): int
+    public static function resolveOrCreatePositionIdFromValue(string $value): int
     {
+        $value = trim($value);
+        if ($value === '') {
+            return 0;
+        }
+
         if (ctype_digit($value)) {
-            return (int) $value;
+            $id = (int) $value;
+            if ($id > 0) {
+                $position = new PluginAuchanequipmentPosition();
+                if ($position->getFromDB($id)) {
+                    return $id;
+                }
+            }
+
+            return 0;
         }
 
         global $DB;
@@ -441,16 +458,37 @@ class PluginAuchanequipmentFarCsvImport
             return 0;
         }
 
+        $table = PluginAuchanequipmentPosition::getTable();
         foreach ($DB->request([
             'SELECT' => ['id'],
-            'FROM'   => PluginAuchanequipmentPosition::getTable(),
+            'FROM'   => $table,
             'WHERE'  => ['name' => $value],
             'LIMIT'  => 1,
         ]) as $row) {
             return (int) ($row['id'] ?? 0);
         }
 
-        return 0;
+        $needle = mb_strtolower($value);
+        foreach ($DB->request([
+            'SELECT' => ['id', 'name'],
+            'FROM'   => $table,
+        ]) as $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name !== '' && mb_strtolower($name) === $needle) {
+                return (int) ($row['id'] ?? 0);
+            }
+        }
+
+        $position = new PluginAuchanequipmentPosition();
+        $newId = (int) $position->add(['name' => $value]);
+
+        return $newId > 0 ? $newId : 0;
+    }
+
+    /** @deprecated Use resolveOrCreatePositionIdFromValue() */
+    public static function resolvePositionIdFromValue(string $value): int
+    {
+        return self::resolveOrCreatePositionIdFromValue($value);
     }
 
     public static function resolveDropdownIdFromValue(string $column, string $value, int $entities_id): int

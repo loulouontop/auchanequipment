@@ -60,6 +60,65 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         return round($total, 2);
     }
 
+    public static function formatNumericDisplay($value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        $stringValue = trim((string) $value);
+        if ($stringValue === '') {
+            return '';
+        }
+
+        if (is_numeric($stringValue) && (float) $stringValue == 0.0) {
+            return '';
+        }
+
+        return $stringValue;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     */
+    public static function hasMeaningfulInterventionData(array $post): bool
+    {
+        if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+        if ((int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+        if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+
+        foreach ([
+            'auchan_parts_supplier',
+            'auchan_parts_product_code',
+            'auchan_partner_name',
+            'auchan_partner_invoice_no',
+        ] as $key) {
+            if (trim((string) ($post[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        foreach ([
+            'auchan_labour_cost',
+            'auchan_labour_hours',
+            'auchan_partner_cost',
+            'auchan_travel_cost',
+            'auchan_travel_distance_km',
+        ] as $key) {
+            if (self::formatNumericDisplay($post[$key] ?? '') !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function saveForTicket(int $ticketsId, array $post): bool
     {
         global $DB;
@@ -72,10 +131,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
         $warrantyId = (int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0);
 
-        $solutionType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
-            PluginAuchanequipmentSolutiontype::class,
-            $solutionId
-        );
+        $solutionType = PluginAuchanequipmentFormui::resolveSolutionTypeNameFromId($solutionId);
         $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
             PluginAuchanequipmentLabourtype::class,
             $labourId
@@ -145,10 +201,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         $post = [];
 
-        $solutionId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentSolutiontype::class,
-            $get('solution_type')
-        );
+        $solutionId = PluginAuchanequipmentFormui::resolveSolutionTypeIdFromStored($get('solution_type'));
         if ($solutionId > 0) {
             $post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] = $solutionId;
         }
@@ -181,9 +234,22 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             'auchan_travel_distance_km' => 'travel_distance_km',
         ] as $postKey => $rowKey) {
             $value = $get($rowKey);
-            if ($value !== '') {
-                $post[$postKey] = $value;
+            if ($value === '') {
+                continue;
             }
+            if (in_array($rowKey, [
+                'labour_cost',
+                'labour_hours',
+                'partner_cost',
+                'travel_cost',
+                'travel_distance_km',
+            ], true)) {
+                $value = self::formatNumericDisplay($value);
+                if ($value === '') {
+                    continue;
+                }
+            }
+            $post[$postKey] = $value;
         }
 
         return $post;
@@ -197,30 +263,30 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         $errors = [];
 
         if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
-            $errors[] = __('Solution type is mandatory when closing the ticket.', 'auchanequipment');
+            $errors[] = __('Solution type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
         }
 
         $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
         if ($labourId <= 0) {
-            $errors[] = __('Labour type is mandatory when closing the ticket.', 'auchanequipment');
+            $errors[] = __('Labour type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
         } else {
             $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
                 PluginAuchanequipmentLabourtype::class,
                 $labourId
             );
             if ($labourType === 'internal') {
-                if (trim((string) ($post['auchan_labour_cost'] ?? '')) === '') {
-                    $errors[] = __('Internal labour cost is mandatory when closing the ticket.', 'auchanequipment');
+                if (self::formatNumericDisplay($post['auchan_labour_cost'] ?? '') === '') {
+                    $errors[] = __('Internal labour cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
                 }
-                if (trim((string) ($post['auchan_labour_hours'] ?? '')) === '') {
-                    $errors[] = __('Hours worked is mandatory when closing the ticket.', 'auchanequipment');
+                if (self::formatNumericDisplay($post['auchan_labour_hours'] ?? '') === '') {
+                    $errors[] = __('Hours worked is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
                 }
             } elseif ($labourType === 'external') {
-                if (trim((string) ($post['auchan_partner_cost'] ?? '')) === '') {
-                    $errors[] = __('External partner cost is mandatory when closing the ticket.', 'auchanequipment');
+                if (self::formatNumericDisplay($post['auchan_partner_cost'] ?? '') === '') {
+                    $errors[] = __('External partner cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
                 }
                 if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) <= 0) {
-                    $errors[] = __('Covered by warranty is mandatory when closing the ticket.', 'auchanequipment');
+                    $errors[] = __('Covered by warranty is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
                 }
             }
         }
@@ -259,6 +325,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     {
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
+        $getNumeric = static fn(string $k): string => self::formatNumericDisplay($get($k));
 
         $labourType = $get('labour_type', '');
         $totalCost = (float) ($row['total_cost'] ?? 0);
@@ -266,10 +333,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $totalCost = self::computeTotal($row);
         }
 
-        $solutionId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentSolutiontype::class,
-            $get('solution_type')
-        );
+        $solutionId = PluginAuchanequipmentFormui::resolveSolutionTypeIdFromStored($get('solution_type'));
         $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
             PluginAuchanequipmentLabourtype::class,
             $labourType
@@ -292,16 +356,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
 
-        $solution = PluginAuchanequipmentFormui::renderManagedDropdown(
-            PluginAuchanequipmentSolutiontype::class,
-            PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME,
-            $solutionId,
-            $canedit
-        );
+        $solution = PluginAuchanequipmentFormui::renderNativeSolutionTypeDropdown($solutionId, $canedit);
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Solution type', 'auchanequipment'),
             $solution['html'],
-            ['field_id' => $solution['field_id']]
+            ['mandatory' => true, 'field_id' => $solution['field_id']]
         );
 
         $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
@@ -313,7 +372,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Labour type', 'auchanequipment'),
             $labour['html'],
-            ['field_id' => $labour['field_id']]
+            ['mandatory' => true, 'field_id' => $labour['field_id']]
         );
 
         $labourMapJson = json_encode(PluginAuchanequipmentFormui::getLabourTypeCodeMap());
@@ -357,27 +416,29 @@ JS
             __('Internal labour cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_labour_cost',
-                $get('labour_cost'),
+                $getNumeric('labour_cost'),
                 $canedit,
                 ['id' => 'auchan_labour_cost']
-            )
+            ),
+            ['mandatory' => true, 'field_id' => 'auchan_labour_cost']
         );
 
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Hours worked', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_labour_hours',
-                $get('labour_hours'),
+                $getNumeric('labour_hours'),
                 $canedit,
                 ['id' => 'auchan_labour_hours', 'step' => '0.25']
-            )
+            ),
+            ['mandatory' => true, 'field_id' => 'auchan_labour_hours']
         );
 
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Hourly rate', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_labour_hourly_rate',
-                $get('labour_hourly_rate'),
+                $getNumeric('labour_hourly_rate'),
                 false,
                 ['id' => 'auchan_labour_hourly_rate', 'readonly' => true]
             )
@@ -391,10 +452,11 @@ JS
             __('External partner cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_partner_cost',
-                $get('partner_cost'),
+                $getNumeric('partner_cost'),
                 $canedit,
                 ['id' => 'auchan_partner_cost']
-            )
+            ),
+            ['mandatory' => true, 'field_id' => 'auchan_partner_cost']
         );
 
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
@@ -411,7 +473,7 @@ JS
             __('Travel cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_travel_cost',
-                $get('travel_cost'),
+                $getNumeric('travel_cost'),
                 $canedit,
                 ['id' => 'auchan_travel_cost']
             )
@@ -421,7 +483,7 @@ JS
             __('Distance (km)', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_travel_distance_km',
-                $get('travel_distance_km'),
+                $getNumeric('travel_distance_km'),
                 $canedit,
                 ['step' => '0.1']
             )
@@ -436,7 +498,7 @@ JS
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Covered by warranty', 'auchanequipment'),
             $warranty['html'],
-            ['field_id' => $warranty['field_id']]
+            ['mandatory' => true, 'field_id' => $warranty['field_id']]
         );
 
         echo '</div>';
@@ -445,7 +507,7 @@ JS
             __('Total cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_total_cost',
-                $totalCost > 0 ? (string) $totalCost : '',
+                self::formatNumericDisplay($totalCost > 0 ? (string) $totalCost : ''),
                 false,
                 ['id' => 'auchan_total_cost', 'readonly' => true]
             )

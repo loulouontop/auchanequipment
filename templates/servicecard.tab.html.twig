@@ -73,9 +73,15 @@
                             </div>
                         </div>
                     </div>
-                    <p class="mb-0 small text-muted">
+                    <p class="mb-1 small text-muted">
                         {{ __('Tickets linked to this computer', 'auchanequipment') }}: <strong>{{ card.ticket_count }}</strong>
                     </p>
+                    <dl class="row mb-0 small auchanequipment-servicecard__metrics">
+                        <dt class="col-sm-5">{{ __('MTBF (Mean Time Between Failures)', 'auchanequipment') }}</dt>
+                        <dd class="col-sm-7 mb-1"><strong>{{ card.mtbf_label }}</strong></dd>
+                        <dt class="col-sm-5">{{ __('MTTR (Mean Time To Repair)', 'auchanequipment') }}</dt>
+                        <dd class="col-sm-7 mb-0"><strong>{{ card.mttr_label }}</strong></dd>
+                    </dl>
                 </div>
             </div>
         </div>

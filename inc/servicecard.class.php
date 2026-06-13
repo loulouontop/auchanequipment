@@ -92,6 +92,8 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
             : 0.0;
         $threshold = PluginAuchanequipmentPluginconfig::getRepairThresholdPercent();
         $overThreshold = $acquisitionPrice > 0 && $ratio >= $threshold;
+        $mtbfSeconds = self::computeMtbfSeconds($tickets);
+        $mttrSeconds = self::computeMttrSeconds($tickets);
 
         $locationId = (int) ($computer->fields['locations_id'] ?? 0);
         $modelId = (int) ($computer->fields['computermodels_id'] ?? 0);
@@ -139,6 +141,10 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
             'threshold'        => $threshold,
             'over_threshold'   => $overThreshold,
             'ticket_count'     => count($tickets),
+            'mtbf_seconds'     => $mtbfSeconds,
+            'mttr_seconds'     => $mttrSeconds,
+            'mtbf_label'       => self::formatDuration($mtbfSeconds),
+            'mttr_label'       => self::formatDuration($mttrSeconds),
         ];
     }
 
@@ -245,6 +251,119 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
         }
 
         return round($total, 2);
+    }
+
+    /**
+     * Average time between consecutive ticket creation dates.
+     *
+     * @param array<int, array<string, mixed>> $tickets
+     */
+    public static function computeMtbfSeconds(array $tickets): ?int
+    {
+        $dates = [];
+        foreach ($tickets as $ticket) {
+            $timestamp = self::parseTicketDatetime((string) ($ticket['date'] ?? ''));
+            if ($timestamp !== null) {
+                $dates[] = $timestamp;
+            }
+        }
+
+        if (count($dates) < 2) {
+            return null;
+        }
+
+        sort($dates);
+
+        $gaps = [];
+        for ($i = 1, $count = count($dates); $i < $count; $i++) {
+            $gaps[] = $dates[$i] - $dates[$i - 1];
+        }
+
+        if ($gaps === []) {
+            return null;
+        }
+
+        return (int) round(array_sum($gaps) / count($gaps));
+    }
+
+    /**
+     * Average time from ticket creation to solve (or close).
+     *
+     * @param array<int, array<string, mixed>> $tickets
+     */
+    public static function computeMttrSeconds(array $tickets): ?int
+    {
+        $durations = [];
+        foreach ($tickets as $ticket) {
+            $start = self::parseTicketDatetime((string) ($ticket['date'] ?? ''));
+            if ($start === null) {
+                continue;
+            }
+
+            $endValue = trim((string) ($ticket['solvedate'] ?? ''));
+            if ($endValue === '') {
+                $endValue = trim((string) ($ticket['closedate'] ?? ''));
+            }
+
+            $end = self::parseTicketDatetime($endValue);
+            if ($end === null || $end < $start) {
+                continue;
+            }
+
+            $durations[] = $end - $start;
+        }
+
+        if ($durations === []) {
+            return null;
+        }
+
+        return (int) round(array_sum($durations) / count($durations));
+    }
+
+    public static function formatDuration(?int $seconds): string
+    {
+        if ($seconds === null || $seconds < 0) {
+            return '-';
+        }
+
+        if ($seconds === 0) {
+            return '0 ' . __('min', 'auchanequipment');
+        }
+
+        $days = intdiv($seconds, 86400);
+        $hours = intdiv($seconds % 86400, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        $parts = [];
+        if ($days > 0) {
+            $parts[] = $days . ' ' . _n('day', 'days', $days, 'auchanequipment');
+        }
+        if ($hours > 0) {
+            $parts[] = $hours . ' ' . _n('hour', 'hours', $hours, 'auchanequipment');
+        }
+        if ($minutes > 0 && $days === 0) {
+            $parts[] = $minutes . ' ' . _n('minute', 'minutes', $minutes, 'auchanequipment');
+        }
+
+        if ($parts === []) {
+            return '< 1 ' . __('min', 'auchanequipment');
+        }
+
+        return implode(' ', $parts);
+    }
+
+    private static function parseTicketDatetime(string $value): ?int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return (new DateTime($value))->getTimestamp();
+        } catch (Exception) {
+            return null;
+        }
     }
 
     public static function formatMoney(float $amount): string

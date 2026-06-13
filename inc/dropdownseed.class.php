@@ -7,16 +7,6 @@ class PluginAuchanequipmentDropdownseed
         global $DB;
 
         self::seedTable(
-            PluginAuchanequipmentSolutiontype::getTable(),
-            [
-                ['name' => __('Repair', 'auchanequipment'), 'comment' => 'repair'],
-                ['name' => __('Replacement', 'auchanequipment'), 'comment' => 'replacement'],
-                ['name' => __('Inspection', 'auchanequipment'), 'comment' => 'inspection'],
-                ['name' => __('Other', 'auchanequipment'), 'comment' => 'other'],
-            ]
-        );
-
-        self::seedTable(
             PluginAuchanequipmentLabourtype::getTable(),
             [
                 ['name' => __('Internal labour', 'auchanequipment'), 'comment' => 'internal'],

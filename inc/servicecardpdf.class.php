@@ -206,6 +206,30 @@ class PluginAuchanequipmentServicecardpdf
             $pdf->SetTextColor(0, 0, 0);
         }
 
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->SetX(self::MARGIN_L);
+        $pdf->MultiCell(
+            0,
+            5,
+            __('Tickets linked to this computer', 'auchanequipment') . ': ' . (int) ($card['ticket_count'] ?? 0),
+            0,
+            'L'
+        );
+        $y = $pdf->GetY() + 1;
+
+        $metricRows = [
+            [__('MTBF (Mean Time Between Failures)', 'auchanequipment'), (string) ($card['mtbf_label'] ?? '-')],
+            [__('MTTR (Mean Time To Repair)', 'auchanequipment'), (string) ($card['mttr_label'] ?? '-')],
+        ];
+        foreach ($metricRows as $metricRow) {
+            $pdf->SetX(self::MARGIN_L);
+            $pdf->SetFont('helvetica', 'B', 10);
+            $pdf->Cell(70, 5, $metricRow[0] . ':', 0, 0, 'L');
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->Cell(0, 5, $metricRow[1], 0, 1, 'L');
+            $y = $pdf->GetY();
+        }
+
         return $y + 2;
     }
 

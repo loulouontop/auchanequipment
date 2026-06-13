@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.1.0');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.2.0');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -118,7 +118,6 @@ function plugin_init_auchanequipment(): void
 
     Plugin::registerClass('PluginAuchanequipmentPosition');
     Plugin::registerClass('PluginAuchanequipmentServicecard', ['addtabon' => ['Computer']]);
-    Plugin::registerClass('PluginAuchanequipmentSolutiontype');
     Plugin::registerClass('PluginAuchanequipmentLabourtype');
     Plugin::registerClass('PluginAuchanequipmentWarrantyanswer');
 
@@ -133,7 +132,10 @@ function plugin_init_auchanequipment(): void
 
     $PLUGIN_HOOKS['pre_item_add']['auchanequipment'] = array_merge(
         $assetPreAdd,
-        ['Ticket' => ['PluginAuchanequipmentFormhook', 'preTicketAdd']]
+        [
+            'Ticket'       => ['PluginAuchanequipmentFormhook', 'preTicketAdd'],
+            'ITILSolution' => ['PluginAuchanequipmentFormhook', 'preItilSolutionAdd'],
+        ]
     );
     $PLUGIN_HOOKS['pre_item_update']['auchanequipment'] = array_merge(
         $assetPreUpdate,

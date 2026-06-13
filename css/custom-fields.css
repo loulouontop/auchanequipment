@@ -7,3 +7,8 @@
 #auchan-labour-external.d-none {
     display: none !important;
 }
+
+#auchan-computer-fields .required,
+#auchan-ticket-fields .required {
+    color: var(--tblr-danger, #d63939);
+}

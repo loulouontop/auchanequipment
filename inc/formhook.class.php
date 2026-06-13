@@ -44,16 +44,18 @@ class PluginAuchanequipmentFormhook
         self::$ticketFormRendered = true;
 
         $canedit = $item->canEdit($item->fields['id'] ?? -1);
-        $visible = PluginAuchanequipmentFormui::shouldShowTicketForm($item);
+        $visible = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
 
         if ($visible) {
             PluginAuchanequipmentTickethook::renderTechnicianSeparator();
         }
 
-        echo '<div id="auchan-ticket-scope" class="w-100"'
-            . ($visible ? '' : ' style="display:none;"')
-            . ' data-auchan-monitored-categories="1">';
+        if (!$visible) {
+            return;
+        }
+
+        echo '<div id="auchan-ticket-scope" class="w-100" data-auchan-monitored-categories="1">';
         PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit);
         echo '</div>';
 
@@ -146,18 +148,38 @@ class PluginAuchanequipmentFormhook
         if (!self::isClosingStatus($input, $ticket)) {
             return $input;
         }
-        $catId = (int) ($input['itilcategories_id'] ?? $ticket->fields['itilcategories_id'] ?? 0);
-        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+
+        if (!self::validateMonitoredTicketIntervention($ticket, $input)) {
+            $ticket->input = false;
+
+            return false;
+        }
+
+        return $input;
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    public static function preItilSolutionAdd(ITILSolution $solution)
+    {
+        $input = is_array($solution->input ?? null) ? $solution->input : [];
+        if (($input['itemtype'] ?? '') !== Ticket::getType()) {
             return $input;
         }
 
-        $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
-            (int) $ticket->getID(),
-            array_merge($_POST, $input)
-        );
-        $result = PluginAuchanequipmentTicketintervention::validatePostForClosure($post);
-        if ($result === false) {
-            $ticket->input = false;
+        $ticketId = (int) ($input['items_id'] ?? 0);
+        if ($ticketId <= 0) {
+            return $input;
+        }
+
+        $ticket = new Ticket();
+        if (!$ticket->getFromDB($ticketId)) {
+            return $input;
+        }
+
+        if (!self::validateMonitoredTicketIntervention($ticket, $input)) {
+            $solution->input = false;
 
             return false;
         }
@@ -169,18 +191,18 @@ class PluginAuchanequipmentFormhook
     {
         PluginAuchanequipmentTickethook::postTicketAdd($ticket);
         PluginAuchanequipmentCategorymanagernotify::deferNotifyForTicket((int) $ticket->getID());
-        self::tryPersistTicketIntervention($ticket, self::collectRequestData($ticket));
     }
 
     public static function postItemTicketAdd(Item_Ticket $itemTicket): void
     {
-        if (($itemTicket->fields['itemtype'] ?? '') !== Computer::getType()) {
+        $itemtype = (string) ($itemTicket->fields['itemtype'] ?? '');
+        if (!PluginAuchanequipmentComputerfield::isSupportedItemtype($itemtype)) {
             return;
         }
 
         $ticketId = (int) ($itemTicket->fields['tickets_id'] ?? 0);
-        $computersId = (int) ($itemTicket->fields['items_id'] ?? 0);
-        if ($ticketId <= 0 || $computersId <= 0) {
+        $itemsId = (int) ($itemTicket->fields['items_id'] ?? 0);
+        if ($ticketId <= 0 || $itemsId <= 0) {
             return;
         }
 
@@ -189,12 +211,23 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        PluginAuchanequipmentComputerstatus::applyForLinkedComputer($ticket, $computersId);
+        PluginAuchanequipmentComputerstatus::applyForLinkedAsset($ticket, $itemtype, $itemsId);
     }
 
     public static function postTicketUpdate(Ticket $ticket): void
     {
         self::tryPersistTicketIntervention($ticket, self::collectRequestData($ticket));
+
+        if (!self::hasJustClosed($ticket)) {
+            return;
+        }
+
+        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return;
+        }
+
+        PluginAuchanequipmentComputerstatus::applyInServiceForClosedTicket((int) $ticket->getID());
     }
 
     /**
@@ -265,6 +298,9 @@ class PluginAuchanequipmentFormhook
         if (!PluginAuchanequipmentTicketintervention::hasAuchanPostData($post)) {
             return;
         }
+        if (!PluginAuchanequipmentTicketintervention::hasMeaningfulInterventionData($post)) {
+            return;
+        }
 
         $catId = (int) (
             $post['itilcategories_id']
@@ -288,6 +324,27 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
+     * @param array<string, mixed> $extraPost
+     */
+    private static function validateMonitoredTicketIntervention(Ticket $ticket, array $extraPost = []): bool
+    {
+        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return true;
+        }
+
+        $postData = array_merge($_POST, $_REQUEST, $extraPost);
+        self::tryPersistTicketIntervention($ticket, $postData);
+
+        $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
+            (int) $ticket->getID(),
+            $postData
+        );
+
+        return PluginAuchanequipmentTicketintervention::validatePostForClosure($post) !== false;
+    }
+
+    /**
      * @param array<string, mixed> $input
      */
     private static function isClosingStatus(array $input, Ticket $ticket): bool
@@ -299,6 +356,23 @@ class PluginAuchanequipmentFormhook
         }
 
         return !empty($input['closedate']) || !empty($input['solve_date']);
+    }
+
+    private static function hasJustClosed(Ticket $ticket): bool
+    {
+        $currentStatus = (int) ($ticket->fields['status'] ?? 0);
+        if (!in_array($currentStatus, [CommonITILObject::SOLVED, CommonITILObject::CLOSED], true)) {
+            return false;
+        }
+
+        $oldStatus = (int) ($ticket->oldvalues['status'] ?? -1);
+        if ($oldStatus >= 0 && !in_array($oldStatus, [CommonITILObject::SOLVED, CommonITILObject::CLOSED], true)) {
+            return true;
+        }
+
+        $input = is_array($ticket->input ?? null) ? $ticket->input : [];
+
+        return self::isClosingStatus($input, $ticket);
     }
 
     private static function collectRequestData(CommonDBTM $item): array

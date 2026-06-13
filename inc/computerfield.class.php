@@ -383,10 +383,10 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         if (self::extractAcquisitionDateFromPost($post) === '') {
             $errors[] = __('Acquisition date is mandatory.', 'auchanequipment');
         }
-        if (trim((string) ($post['auchan_acquisition_price'] ?? '')) === '') {
+        if (PluginAuchanequipmentTicketintervention::formatNumericDisplay($post['auchan_acquisition_price'] ?? '') === '') {
             $errors[] = __('Acquisition price is mandatory.', 'auchanequipment');
         }
-        if (trim((string) ($post['auchan_warranty_months'] ?? '')) === '') {
+        if (PluginAuchanequipmentTicketintervention::formatNumericDisplay($post['auchan_warranty_months'] ?? '') === '') {
             $errors[] = __('Warranty period is mandatory.', 'auchanequipment');
         }
         if (self::getPositionIdFromPost($post) <= 0) {
@@ -412,8 +412,12 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
         $positionId = (int) ($row['position_id'] ?? 0);
         $acquisitionDate = (string) ($row['acquisition_date'] ?? '');
-        $acquisitionPrice = isset($row['acquisition_price']) ? (string) $row['acquisition_price'] : '';
-        $warrantyMonths = isset($row['warranty_months']) ? (string) $row['warranty_months'] : '';
+        $acquisitionPrice = PluginAuchanequipmentTicketintervention::formatNumericDisplay(
+            isset($row['acquisition_price']) ? (string) $row['acquisition_price'] : ''
+        );
+        $warrantyMonths = PluginAuchanequipmentTicketintervention::formatNumericDisplay(
+            isset($row['warranty_months']) ? (string) $row['warranty_months'] : ''
+        );
         $warrantyExpiryDisplay = self::formatWarrantyExpiryForDisplay(
             $acquisitionDate,
             (int) $warrantyMonths
