@@ -13,10 +13,10 @@ plugin/auchanequipment/
 ├── setup.php              # Version, bootstrap, plugin_init, hooks
 ├── hook.php               # install / uninstall
 ├── front/                 # config, export, dropdown CRUD
-├── ajax/checkserial.php   # Optional AJAX serial lookup (not used by ticket UI)
+├── ajax/checkserial.php   # AJAX serial lookup + location autofill
 ├── inc/                   # Domain classes
 ├── templates/             # Twig (config, service card tab)
-├── js/ticket-sn.js        # Ticket SN visibility + form sync
+├── js/ticket-sn.js        # Ticket SN visibility, AJAX check, form sync
 ├── js/custom-fields.js    # Asset + ticket field sync (central)
 ├── install/install.sql
 └── docs/
@@ -30,10 +30,10 @@ Bootstrap (`plugin_auchanequipment_bootstrap`) loads `inc/*.class.php` listed in
 
 | Hook | Item | Handler | Role |
 |------|------|---------|------|
-| `pre_item_form` | Ticket | `Formhook::preItemForm` | Serial number block (top) |
+| `pre_item_form` | Ticket | `Formhook::preItemForm` | Serial number block (existing tickets) |
 | `post_item_form` | Asset types*, Ticket | `Formhook::postItemForm` | Asset fields; intervention block |
-| `pre_item_add` | Assets*, Ticket | `Formhook::preAssetAdd`, `preTicketAdd` | Validation |
-| `pre_item_update` | Assets*, Ticket | `Formhook::preAssetUpdate`, `preTicketUpdate` | Persist / closure validation |
+| `pre_item_add` | Assets*, Ticket, ITILSolution | `preAssetAdd`, `preTicketAdd`, `preItilSolutionAdd` | Validation |
+| `pre_item_update` | Assets*, Ticket | `preAssetUpdate`, `preTicketUpdate` | SN on update, persist / closure validation |
 | `item_add` | Assets*, Ticket, Item_Ticket | persist, link, notify | |
 | `item_update` | Assets*, Ticket | persist interventions/fields | |
 | `item_delete` / `item_purge` | Assets*, Ticket | `deleteForItem`, `deleteForTicket` | |
@@ -58,41 +58,129 @@ erDiagram
 
 Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all supported asset types (`itemtype`, `items_id`, unique `asset_uniq`). Legacy `computers_id` may exist on upgraded DBs.
 
+### 3.1 Plugin tables — columns (Power BI / reporting)
+
+| Table | Column | Type | Description |
+|-------|--------|------|-------------|
+| `glpi_plugin_auchanequipment_pluginconfig` | `id` | int | Primary key |
+| | `name` | varchar(191) | Config key (e.g. `repair_cost_threshold_percent`, `far_csv_column_mappings`) |
+| | `value` | text | Config value (JSON or scalar) |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_sncategories` | `id` | int | Primary key |
+| | `itilcategories_id` | int | GLPI ITIL category monitored for SN + intervention |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_categorymanagers` | `id` | int | Primary key |
+| | `itilcategories_id` | int | Category for manager notification |
+| | `users_id` | int | Manager user (`glpi_users.id`) |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_managernotifications` | `id` | int | Primary key |
+| | `tickets_id` | int | Ticket notified |
+| | `users_id` | int | Manager notified |
+| | `date_creation` | timestamp | Sent at |
+| `glpi_plugin_auchanequipment_positions` | `id` | int | Primary key |
+| | `name` | varchar(255) | Position label (plugin dropdown) |
+| | `comment` | text | Optional note |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_labourtypes` | `id` | int | Primary key |
+| | `name` | varchar(255) | Display name |
+| | `comment` | varchar | Code: `internal` or `external` |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_warrantyanswers` | `id` | int | Primary key |
+| | `name` | varchar(255) | Yes / No label |
+| | `comment` | varchar | Code: `1` or `0` |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_computerfields` | `id` | int | Primary key |
+| | `itemtype` | varchar(100) | Asset class (`Computer`, `Monitor`, …) |
+| | `items_id` | int | Asset id (`glpi_computers.id`, etc.) |
+| | `computers_id` | int | Legacy; same as `items_id` for Computer |
+| | `acquisition_date` | date | Purchase date |
+| | `acquisition_price` | decimal(12,2) | Purchase price |
+| | `warranty_months` | int | Warranty length in months |
+| | `warranty_expiry_date` | date | Computed or explicit expiry |
+| | `position_id` | int | FK → `glpi_plugin_auchanequipment_positions.id` |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_ticketinterventions` | `id` | int | Primary key |
+| | `tickets_id` | int | FK → `glpi_tickets.id` (unique) |
+| | `solution_type` | varchar(80) | Native GLPI solution type **name** (from `glpi_solutiontypes`) |
+| | `labour_type` | varchar(20) | `internal` or `external` |
+| | `parts_supplier` | varchar(190) | Supplier |
+| | `parts_product_code` | varchar(120) | Product code |
+| | `labour_cost` | decimal(12,2) | Internal labour cost |
+| | `labour_hours` | decimal(6,2) | Hours worked |
+| | `labour_hourly_rate` | decimal(8,2) | Computed hourly rate |
+| | `partner_cost` | decimal(12,2) | External partner cost |
+| | `partner_name` | varchar(190) | Partner name |
+| | `partner_invoice_no` | varchar(120) | Invoice number |
+| | `travel_cost` | decimal(12,2) | Travel cost |
+| | `travel_distance_km` | decimal(8,2) | Distance (km) |
+| | `covered_by_warranty` | tinyint(1) | 1 = yes, 0 = no |
+| | `total_cost` | decimal(12,2) | Computed total |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+
+### 3.2 Related GLPI tables (joins for Power BI)
+
+| Table | Key columns | Join / use |
+|-------|-------------|------------|
+| `glpi_tickets` | `id`, `itilcategories_id`, `locations_id`, `status`, `date`, `solvedate`, `closedate` | Ticket header; `locations_id` auto-filled from asset on SN link |
+| `glpi_items_tickets` | `tickets_id`, `itemtype`, `items_id` | Links ticket ↔ asset (`itemtype` = `Computer`, etc.) |
+| `glpi_computers` | `id`, `serial`, `locations_id`, `states_id`, … | SN lookup target |
+| `glpi_locations` | `id`, `name`, `completename` | Ticket / asset location |
+| `glpi_states` | `id`, `name` | Asset state (Under Repair / In Service) |
+| `glpi_solutiontypes` | `id`, `name` | Native solution types (ticket intervention dropdown) |
+| `glpi_itilcategories` | `id`, `name` | Ticket category |
+
+**Example join (ticket + intervention + asset):**
+
+```sql
+SELECT t.id, t.date, t.solvedate, t.locations_id,
+       ti.total_cost, ti.solution_type, ti.labour_type,
+       cf.acquisition_price, cf.position_id
+FROM glpi_tickets t
+LEFT JOIN glpi_plugin_auchanequipment_ticketinterventions ti ON ti.tickets_id = t.id
+LEFT JOIN glpi_items_tickets it ON it.tickets_id = t.id AND it.itemtype = 'Computer'
+LEFT JOIN glpi_plugin_auchanequipment_computerfields cf
+       ON cf.itemtype = 'Computer' AND cf.items_id = it.items_id;
+```
+
 ---
 
-## 4. Ticket create flow (serial number)
+## 4. Ticket flow (serial number)
+
+Tickets can be created without SN (standard UI, helpdesk, **GLPI Forms**). SN is entered on the **existing** ticket when the category is monitored.
 
 ```mermaid
 sequenceDiagram
     participant User
-    participant SN_JS as ticket-sn.js
-    participant GLPI as Ticket add
+    participant GLPI as Ticket create
+    participant Edit as Ticket update
     participant TH as Tickethook
     participant SN as Computersn
 
-    User->>SN_JS: Select monitored category
-    SN_JS->>SN_JS: Show serial field (required)
-    User->>GLPI: Submit ticket
-    GLPI->>TH: preTicketAdd
+    User->>GLPI: Create ticket (any channel)
+    GLPI->>GLPI: preTicketAdd (no SN check)
+    User->>Edit: Open ticket, enter SN, save
+    Edit->>TH: preTicketUpdate
     TH->>SN: findComputerBySerial
     alt not found
         TH-->>User: Error, abort save
     else found
-        GLPI->>TH: postTicketAdd
-        TH->>TH: link Computer + followup
-        TH->>TH: Computerstatus defer Under Repair
+        TH->>TH: Set locations_id from asset
+        Edit->>TH: postTicketUpdate
+        TH->>TH: link Computer + followup + Under Repair
     end
 ```
 
 | Class | Role |
 |-------|------|
-| `Tickethook` | SN UI, `preTicketAdd` / `postTicketAdd` |
-| `Computersn` | Lookup, autofill payload, follow-up text |
+| `Tickethook` | SN UI (after create), `preTicketUpdate` / `postTicketUpdate` |
+| `Computersn` | Lookup, autofill payload (`locations_id`), follow-up text |
 | `Sncategory` | Monitored categories |
 | `Computerstatus` | State transitions (monitored category tickets) |
 | `Categorymanagernotify` | Email on ticket create |
 
 **Post field names:** `auchan_sn`, `auchan_computers_id` — must not trigger asset field validation (see `Computerfield::hasAssetFieldPostData`).
+
+**AJAX:** `ajax/checkserial.php` — live SN check; sets ticket `locations_id` via `ticket-sn.js` when asset is found.
 
 ---
 
@@ -179,4 +267,4 @@ Index check uses `SHOW INDEX` (GLPI has no `DB::indexExists()`).
 
 ## 12. Version
 
-`PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php`: **1.0.0**.
+`PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php`: **1.3.0**.

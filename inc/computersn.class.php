@@ -5,7 +5,7 @@
  */
 class PluginAuchanequipmentComputersn
 {
-    public const MSG_NOT_FOUND_DEFAULT = 'Numărul de serie introdus nu există în baza noastră de date. Dacă sunteți sigur că este corect, vă rugăm să schimbați categoria tichetului în «New equipment registration request» și să completați informațiile necesare. După validarea de către echipa Assets, echipamentul va fi adăugat și veți fi notificat.';
+    public const MSG_NOT_FOUND_DEFAULT = 'Numărul de serie (SN) nu există în baza noastră de date. Dacă sunteți sigur că este corect, vă rugăm să deschideți un tichet pentru solicitarea adăugării echipamentului în baza de date, folosind categoria „Adăugare echipament în Solaris”. După confirmarea și adăugarea echipamentului în baza de date de către echipa IT, veți putea deschide un tichet pentru defectul întâmpinat.';
 
     public const FOLLOWUP_MARKER = '--- Echipament asociat ---';
 

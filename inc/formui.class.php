@@ -92,6 +92,25 @@ class PluginAuchanequipmentFormui
     }
 
     /**
+     * Serial number on create (editable) and on existing monitored tickets (read-only).
+     */
+    public static function shouldShowTicketSnBlock(Ticket $item): bool
+    {
+        if (!self::canAccessTicketForm($item)) {
+            return false;
+        }
+        if (!PluginAuchanequipmentSncategory::isSnCheckEnabled()) {
+            return false;
+        }
+
+        if ($item->isNewItem() || (int) $item->getID() <= 0) {
+            return Ticket::canCreate();
+        }
+
+        return self::shouldShowTicketForm($item);
+    }
+
+    /**
      * Technician intervention block is shown only on existing tickets (not on create).
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
