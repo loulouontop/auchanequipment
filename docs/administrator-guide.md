@@ -74,7 +74,7 @@ Check categories where:
 
 ### 3.3 Manager email notifications
 
-Map **Category** → **Manager (GLPI user)**. Email on ticket creation; requires SMTP.
+Map **Category** → **Manager (GLPI user)**. Email on ticket creation; requires SMTP. Uses an Auchan-branded HTML template (red header, details table, ticket button) plus plain-text fallback.
 
 ### 3.4 FAR CSV import
 
@@ -99,29 +99,32 @@ Import uses the **active GLPI entity** in session (entity **0** is valid). Advis
 ### 4.3 File format
 
 - Header row required; comma or semicolon (auto-detected); UTF-8 with optional BOM.
+- CSV column names in **Asset field mapping** must match the file header **exactly** (e.g. `Magazin` and `Locatie in magazin` are distinct columns).
 - Sample: `tools/sample_far_glpi.csv` (computer-oriented example; adapt headers for other types).
 
 ### 4.4 Default column mapping (computers)
 
 | CSV column (example) | Maps to |
 |----------------------|---------|
-| Magazin | Location (store) |
-| Locatie in magazin | Location (position in store) |
+| Magazin | Location (native GLPI `locations_id`) |
+| Locatie in magazin | Position (plugin `auchan_position_id`) |
 | Serial number | Asset serial |
 | Model cantar | Model |
 | OBS | Comments |
 
-**Required in mapping:** serial, store, position, model.
+**Required in mapping:** serial and model.
 
 ### 4.5 Behaviour
 
 | Rule | Result |
 |------|--------|
-| Same serial + entity | Update |
+| Same serial + entity + asset type | Update |
 | New serial | Create (name = serial by default) |
 | **Duplicate serial in same file** | **All rows with that serial skipped** + one error per serial |
-| Missing store/position/model/serial | Skip + error line |
-| Locations | Auto-create store and child `Store > Position` |
+| **Serial on another asset type** | **Row skipped** + error (cross-type serial blocked) |
+| Missing model/serial | Skip + error line |
+| Location | Match by name or completename suffix (e.g. CSV `Leg-Fru` matches `Store > Leg-Fru`); create if missing |
+| Position | Match or create plugin position |
 | Models | Auto-create if missing |
 
 **Save mappings** before or during import (mappings saved on Import click).

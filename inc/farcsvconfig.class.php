@@ -442,15 +442,7 @@ class PluginAuchanequipmentFarcsvconfig
 
         $prefix  = (string) $def['field_prefix'];
 
-        $choices = [
-
-            'virtual.location_store'    => __('Location (store)', 'auchanequipment'),
-
-            'virtual.location_position' => __('Location (position in store)', 'auchanequipment'),
-
-        ];
-
-
+        $choices = [];
 
         foreach (self::getAssetFieldLabels($itemtype) as $field => $label) {
 
@@ -578,7 +570,7 @@ class PluginAuchanequipmentFarcsvconfig
 
             'states_id'      => __('Status'),
 
-            'locations_id'   => class_exists('Location') ? Location::getTypeName(1) : __('Location'),
+            'locations_id'   => __('Location', 'auchanequipment'),
 
             'manufacturers_id' => class_exists('Manufacturer') ? Manufacturer::getTypeName(1) : __('Manufacturer'),
 
@@ -718,9 +710,9 @@ class PluginAuchanequipmentFarcsvconfig
 
         return [
 
-            ['csv_column' => 'Magazin', 'field_key' => 'virtual.location_store'],
+            ['csv_column' => 'Magazin', 'field_key' => $prefix . '.locations_id'],
 
-            ['csv_column' => 'Locatie in magazin', 'field_key' => 'virtual.location_position'],
+            ['csv_column' => 'Locatie in magazin', 'field_key' => 'plugin.position_id'],
 
             ['csv_column' => 'Serial number', 'field_key' => $prefix . '.serial'],
 
@@ -976,7 +968,7 @@ class PluginAuchanequipmentFarcsvconfig
 
                 }
 
-                if ($cell === $normTarget || str_contains($cell, $normTarget) || str_contains($normTarget, $cell)) {
+                if ($cell === $normTarget) {
 
                     $index = $idx;
 
@@ -996,9 +988,9 @@ class PluginAuchanequipmentFarcsvconfig
 
         $legacyMap = [
 
-            'store'             => 'virtual.location_store',
+            'store'             => $prefix . '.locations_id',
 
-            'position_in_store' => 'virtual.location_position',
+            'position_in_store' => 'plugin.position_id',
 
             'serial'            => $prefix . '.serial',
 
@@ -1063,24 +1055,6 @@ class PluginAuchanequipmentFarcsvconfig
         if (!isset($headerMap[$serialKey]) || $headerMap[$serialKey] === null) {
 
             $errors[] = __('CSV mapping must include the asset serial field.', 'auchanequipment');
-
-        }
-
-
-
-        $hasStore = isset($headerMap['virtual.location_store']) && $headerMap['virtual.location_store'] !== null;
-
-        $hasPos   = isset($headerMap['virtual.location_position']) && $headerMap['virtual.location_position'] !== null;
-
-        if (!$hasStore || !$hasPos) {
-
-            $errors[] = __(
-
-                'CSV mapping must include location store and position in store columns.',
-
-                'auchanequipment'
-
-            );
 
         }
 

@@ -254,39 +254,23 @@ class PluginAuchanequipmentFarCsvImport
             return;
         }
 
-        $storeName    = $cell('virtual.location_store');
-        $positionName = $cell('virtual.location_position');
-        if ($storeName === '' || $positionName === '') {
+        $otherType = self::findSerialOnOtherAssetType($serial, $assetType, $entities_id);
+        if ($otherType !== null) {
             $out['skipped']++;
             $out['errors'][] = sprintf(
-                __('Line %d: empty store or position in store, skipped.', 'auchanequipment'),
-                $line
+                __('Line %d: serial %s already exists on asset type %s.', 'auchanequipment'),
+                $line,
+                $serial,
+                $otherType
             );
 
             return;
-        }
-
-        $locResult = self::resolveOrCreateLocationHierarchy($storeName, $positionName, $entities_id);
-        if ($locResult['id'] === null) {
-            $out['skipped']++;
-            $out['errors'][] = sprintf(
-                __('Line %d: could not resolve location "%s > %s".', 'auchanequipment'),
-                $line,
-                $storeName,
-                $positionName
-            ) . ($locResult['error'] !== '' ? ' ' . $locResult['error'] : '');
-
-            return;
-        }
-        if ($locResult['created']) {
-            $out['locations_created'] += $locResult['created_count'];
         }
 
         $input = [
             'name'          => $serial,
             'serial'        => $serial,
             'entities_id'   => $entities_id,
-            'locations_id'  => $locResult['id'],
             'users_id'      => 0,
             'states_id'     => 0,
         ];
@@ -335,6 +319,20 @@ class PluginAuchanequipmentFarCsvImport
                     continue;
                 }
                 if ($column === 'locations_id') {
+                    $locResult = self::resolveOrCreateLocationFromValue($value, $entities_id);
+                    if ($locResult['id'] === null) {
+                        $out['skipped']++;
+                        $out['errors'][] = sprintf(
+                            __('Line %d: could not resolve location "%s".', 'auchanequipment'),
+                            $line,
+                            $value
+                        ) . ($locResult['error'] !== '' ? ' ' . $locResult['error'] : '');
+
+                        return;
+                    }
+                    if ($locResult['created']) {
+                        $out['locations_created'] += $locResult['created_count'];
+                    }
                     $input['locations_id'] = $locResult['id'];
                     continue;
                 }
@@ -362,10 +360,6 @@ class PluginAuchanequipmentFarCsvImport
                     $pluginPost['auchan_' . $pluginField] = $value;
                 }
             }
-        }
-
-        if ((int) ($pluginPost['auchan_position_id'] ?? 0) <= 0 && $positionName !== '') {
-            $pluginPost['auchan_position_id'] = self::resolveOrCreatePositionIdFromValue($positionName);
         }
 
         if (!isset($input[$modelCol])) {
@@ -632,8 +626,143 @@ class PluginAuchanequipmentFarCsvImport
         return true;
     }
 
+    public static function findSerialOnOtherAssetType(string $serial, string $currentItemtype, int $entities_id): ?string
+    {
+        global $DB;
+
+        $serial = trim($serial);
+        if ($serial === '') {
+            return null;
+        }
+
+        foreach (PluginAuchanequipmentFarcsvconfig::getAssetDefinitions() as $itemtype => $def) {
+            if ($itemtype === $currentItemtype) {
+                continue;
+            }
+
+            $table = (string) ($def['table'] ?? '');
+            if ($table === '' || !$DB->tableExists($table)) {
+                continue;
+            }
+
+            foreach ($DB->request([
+                'SELECT' => ['id'],
+                'FROM'   => $table,
+                'WHERE'  => [
+                    'serial'      => $serial,
+                    'entities_id' => $entities_id,
+                    'is_deleted'  => 0,
+                ],
+                'LIMIT'  => 1,
+            ]) as $row) {
+                if ((int) ($row['id'] ?? 0) > 0) {
+                    return $itemtype;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /**
-     * Location leaf = child under store (completename like "Titan > Leg-Fru").
+     * Resolve GLPI location by name or completename suffix (e.g. CSV "Leg-Fru" matches "Store > Leg-Fru").
+     *
+     * @return array{id:?int,created:bool,created_count:int,error:string}
+     */
+    public static function resolveOrCreateLocationFromValue(string $value, int $entities_id): array
+    {
+        $result = ['id' => null, 'created' => false, 'created_count' => 0, 'error' => ''];
+
+        $value = trim($value);
+        if ($value === '') {
+            return $result;
+        }
+
+        if (ctype_digit($value)) {
+            $id = (int) $value;
+            if ($id > 0) {
+                $loc = new Location();
+                if ($loc->getFromDB($id)) {
+                    $result['id'] = $id;
+
+                    return $result;
+                }
+            }
+
+            return $result;
+        }
+
+        $foundId = self::findLocationIdByLabel($value, $entities_id);
+        if ($foundId !== null) {
+            $result['id'] = $foundId;
+
+            return $result;
+        }
+
+        $loc = new Location();
+        $newId = $loc->add([
+            'name'        => $value,
+            'entities_id' => $entities_id,
+        ]);
+        if (!$newId) {
+            $result['error'] = __('failed to create location', 'auchanequipment');
+
+            return $result;
+        }
+
+        $result['id']            = (int) $newId;
+        $result['created']       = true;
+        $result['created_count'] = 1;
+
+        return $result;
+    }
+
+    public static function findLocationIdByLabel(string $value, int $entities_id): ?int
+    {
+        global $DB;
+
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        $needle = mb_strtolower($value);
+
+        foreach ($DB->request([
+            'SELECT' => ['id', 'name', 'completename'],
+            'FROM'   => 'glpi_locations',
+            'WHERE'  => ['entities_id' => $entities_id],
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+
+            $name = trim((string) ($row['name'] ?? ''));
+            $complete = trim((string) ($row['completename'] ?? ''));
+
+            if ($name !== '' && mb_strtolower($name) === $needle) {
+                return $id;
+            }
+            if ($complete !== '' && mb_strtolower($complete) === $needle) {
+                return $id;
+            }
+            if ($complete !== '' && str_ends_with(mb_strtolower($complete), ' > ' . $needle)) {
+                return $id;
+            }
+        }
+
+        if (class_exists('Dropdown') && method_exists('Dropdown', 'getDropdownIDByName')) {
+            $id = (int) Dropdown::getDropdownIDByName('glpi_locations', $value, $entities_id);
+
+            return $id > 0 ? $id : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @deprecated Use resolveOrCreateLocationFromValue()
      *
      * @return array{id:?int,created:bool,created_count:int,error:string}
      */

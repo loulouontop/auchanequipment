@@ -95,7 +95,7 @@ class PluginAuchanequipmentCategorymanagernotify
         $computer = self::resolveComputerForTicket($ticket);
         $mail     = self::buildMailContent($ticket, $computer);
 
-        if (!self::sendMail($email, $mail['subject'], $mail['body'])) {
+        if (!self::sendMail($email, $mail['subject'], $mail['body'], $user, $mail['body_html'] ?? null)) {
             return;
         }
 
@@ -150,7 +150,7 @@ class PluginAuchanequipmentCategorymanagernotify
     }
 
     /**
-     * @return array{subject: string, body: string}
+     * @return array{subject: string, body: string, body_html: string}
      */
     private static function buildMailContent(Ticket $ticket, ?Computer $computer): array
     {
@@ -187,60 +187,47 @@ class PluginAuchanequipmentCategorymanagernotify
             ? PluginAuchanequipmentUrlhelper::itemFormUrl(Ticket::class, $ticketId)
             : '';
 
-        $na = 'N/A';
-
-        $subject = sprintf(
-            '[GLPI] Echipament în service - %s - %s',
-            $equipmentType !== '' ? $equipmentType : $na,
-            $serial !== '' ? $serial : $na
-        );
-
-        $body = "Bună ziua,\n\n"
-            . "Un echipament din zona dumneavoastră de responsabilitate a fost raportat cu probleme:\n\n"
-            . "Tichet #: " . $ticketId . "\n"
-            . "Tip echipament: " . ($equipmentType !== '' ? $equipmentType : '-') . "\n"
-            . "Număr de serie: " . ($serial !== '' ? $serial : '-') . "\n"
-            . "Locație: " . ($location !== '' ? $location : '-') . "\n"
-            . "Descriere problemă: " . ($description !== '' ? $description : '-') . "\n"
-            . "Data raportării: " . ($created !== '' ? $created : '-') . "\n"
-            . "Accesați tichetul: " . ($ticketUrl !== '' ? $ticketUrl : '-') . "\n";
-
-        return [
-            'subject' => $subject,
-            'body'    => $body,
-        ];
+        return PluginAuchanequipmentManagermailtemplate::build([
+            'ticket_id'      => $ticketId,
+            'equipment_type' => $equipmentType,
+            'serial'         => $serial,
+            'location'       => $location,
+            'description'    => $description,
+            'created'        => $created,
+            'ticket_url'     => $ticketUrl,
+        ]);
     }
 
-    private static function sendMail(string $to, string $subject, string $body): bool
+    private static function sendMail(string $to, string $subject, string $body, ?User $recipient = null, ?string $htmlBody = null): bool
     {
         if (!PluginAuchanequipmentMailhelper::isSmtpConfigured()) {
             return PluginAuchanequipmentMailhelper::logMailStub($to, $subject, $body);
         }
 
-        try {
-            $mail = new GLPMailer();
-            $mail->CharSet = 'UTF-8';
-            $mail->isHTML(false);
-            $mail->Subject = $subject;
-            $mail->Body    = $body;
-            $mail->AddAddress($to);
-
-            if (!$mail->Send()) {
-                Toolbox::logInFile(
-                    'php-errors',
-                    'auchanequipment: mail send failed: ' . $mail->ErrorInfo
-                );
-                return false;
-            }
-
-            return true;
-        } catch (Throwable $e) {
-            Toolbox::logInFile(
-                'php-errors',
-                'auchanequipment: mail exception: ' . $e->getMessage()
-            );
-            return false;
+        $toName = null;
+        if ($recipient !== null) {
+            $toName = trim((string) $recipient->getFriendlyName());
         }
+
+        $result = PluginAuchanequipmentMailhelper::sendPlainMail($to, $subject, $body, $toName, $htmlBody);
+        if ($result['success']) {
+            return true;
+        }
+
+        $error = trim((string) ($result['error'] ?? ''));
+        if ($error !== '') {
+            Toolbox::logInFile('php-errors', 'auchanequipment: mail send failed: ' . $error);
+        }
+        $debug = trim((string) ($result['debug'] ?? ''));
+        if ($debug !== '') {
+            Toolbox::logInFile('mail-error', 'auchanequipment manager mail debug: ' . $debug);
+        }
+
+        if (!PluginAuchanequipmentMailhelper::isSmtpHostConfigured()) {
+            return PluginAuchanequipmentMailhelper::logMailStub($to, $subject, $body);
+        }
+
+        return false;
     }
 
     private static function wasAlreadySent(int $ticketId, int $usersId): bool

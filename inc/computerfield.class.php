@@ -322,15 +322,35 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         $acquisitionRaw = self::extractAcquisitionDateFromPost($post);
         $acquisitionDate = PluginAuchanequipmentFormui::normalizeDateToYmd($acquisitionRaw)
             ?? ($acquisitionRaw !== '' ? $acquisitionRaw : '');
-        $acquisitionPrice = (float) ($post['auchan_acquisition_price'] ?? 0);
-        $warrantyMonths = (int) ($post['auchan_warranty_months'] ?? 0);
-        $positionId = self::getPositionIdFromPost($post);
 
-        [$acquisitionDate, $warrantyMonths] = self::mergeFieldValuesFromExisting(
-            $acquisitionDate,
-            $warrantyMonths,
-            $existing
-        );
+        $acquisitionPrice = null;
+        if (array_key_exists('auchan_acquisition_price', $post)
+            && PluginAuchanequipmentTicketintervention::isNumericFieldFilled($post['auchan_acquisition_price'])) {
+            $acquisitionPrice = (float) $post['auchan_acquisition_price'];
+        } elseif ($existing !== []) {
+            $acquisitionPrice = (float) ($existing['acquisition_price'] ?? 0);
+        }
+
+        $warrantyMonths = null;
+        if (array_key_exists('auchan_warranty_months', $post)
+            && PluginAuchanequipmentTicketintervention::isNumericFieldFilled($post['auchan_warranty_months'])) {
+            $warrantyMonths = (int) $post['auchan_warranty_months'];
+        } elseif ($existing !== []) {
+            $warrantyMonths = (int) ($existing['warranty_months'] ?? 0);
+        }
+
+        if ($acquisitionDate === '' && $existing !== []) {
+            $acquisitionDate = (string) ($existing['acquisition_date'] ?? '');
+        }
+
+        $positionId = self::getPositionIdFromPost($post);
+        if ($positionId <= 0 && $existing !== []) {
+            $positionId = (int) ($existing['position_id'] ?? 0);
+        }
+
+        if ($acquisitionPrice === null || $warrantyMonths === null) {
+            return false;
+        }
 
         $warrantyExpiry = self::resolveWarrantyExpiryForSave(
             $acquisitionDate,
@@ -383,13 +403,14 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         if (self::extractAcquisitionDateFromPost($post) === '') {
             $errors[] = __('Acquisition date is mandatory.', 'auchanequipment');
         }
-        if (PluginAuchanequipmentTicketintervention::formatNumericDisplay($post['auchan_acquisition_price'] ?? '') === '') {
+        if (!PluginAuchanequipmentTicketintervention::isNumericFieldFilled($post['auchan_acquisition_price'] ?? '')) {
             $errors[] = __('Acquisition price is mandatory.', 'auchanequipment');
         }
-        if (PluginAuchanequipmentTicketintervention::formatNumericDisplay($post['auchan_warranty_months'] ?? '') === '') {
+        if (!PluginAuchanequipmentTicketintervention::isNumericFieldFilled($post['auchan_warranty_months'] ?? '')) {
             $errors[] = __('Warranty period is mandatory.', 'auchanequipment');
         }
-        if (self::getPositionIdFromPost($post) <= 0) {
+        if (!array_key_exists(PluginAuchanequipmentFormui::POSITION_FIELD_NAME, $post)
+            || trim((string) ($post[PluginAuchanequipmentFormui::POSITION_FIELD_NAME] ?? '')) === '') {
             $errors[] = __('Position is mandatory.', 'auchanequipment');
         }
 
@@ -412,11 +433,13 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
         $positionId = (int) ($row['position_id'] ?? 0);
         $acquisitionDate = (string) ($row['acquisition_date'] ?? '');
-        $acquisitionPrice = PluginAuchanequipmentTicketintervention::formatNumericDisplay(
-            isset($row['acquisition_price']) ? (string) $row['acquisition_price'] : ''
+        $acquisitionPrice = PluginAuchanequipmentTicketintervention::formatNumericForFormDisplay(
+            $row,
+            'acquisition_price'
         );
-        $warrantyMonths = PluginAuchanequipmentTicketintervention::formatNumericDisplay(
-            isset($row['warranty_months']) ? (string) $row['warranty_months'] : ''
+        $warrantyMonths = PluginAuchanequipmentTicketintervention::formatNumericForFormDisplay(
+            $row,
+            'warranty_months'
         );
         $warrantyExpiryDisplay = self::formatWarrantyExpiryForDisplay(
             $acquisitionDate,

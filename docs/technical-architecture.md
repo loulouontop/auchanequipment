@@ -146,41 +146,38 @@ LEFT JOIN glpi_plugin_auchanequipment_computerfields cf
 
 ## 4. Ticket flow (serial number)
 
-Tickets can be created without SN (standard UI, helpdesk, **GLPI Forms**). SN is entered on the **existing** ticket when the category is monitored.
+Monitored categories require a serial number on **ticket create**. After create, the SN field is read-only. Ticket **location** is not auto-filled from the linked asset.
 
 ```mermaid
 sequenceDiagram
     participant User
     participant GLPI as Ticket create
-    participant Edit as Ticket update
     participant TH as Tickethook
     participant SN as Computersn
 
-    User->>GLPI: Create ticket (any channel)
-    GLPI->>GLPI: preTicketAdd (no SN check)
-    User->>Edit: Open ticket, enter SN, save
-    Edit->>TH: preTicketUpdate
+    User->>GLPI: Create ticket with SN (monitored category)
+    GLPI->>TH: preTicketAdd
     TH->>SN: findComputerBySerial
     alt not found
-        TH-->>User: Error, abort save
+        TH-->>User: Error, abort create
     else found
-        TH->>TH: Set locations_id from asset
-        Edit->>TH: postTicketUpdate
+        GLPI->>TH: postTicketAdd
         TH->>TH: link Computer + followup + Under Repair
+        TH->>TH: defer manager notification
     end
 ```
 
 | Class | Role |
 |-------|------|
-| `Tickethook` | SN UI (after create), `preTicketUpdate` / `postTicketUpdate` |
-| `Computersn` | Lookup, autofill payload (`locations_id`), follow-up text |
+| `Tickethook` | SN UI, `preTicketAdd` / `postTicketAdd` |
+| `Computersn` | Lookup, autofill payload (no ticket location) |
 | `Sncategory` | Monitored categories |
 | `Computerstatus` | State transitions (monitored category tickets) |
-| `Categorymanagernotify` | Email on ticket create |
+| `Categorymanagernotify` | Email on ticket create (including when manager is requester) |
 
 **Post field names:** `auchan_sn`, `auchan_computers_id` — must not trigger asset field validation (see `Computerfield::hasAssetFieldPostData`).
 
-**AJAX:** `ajax/checkserial.php` — live SN check; sets ticket `locations_id` via `ticket-sn.js` when asset is found.
+**Intervention fields:** `custom-fields.js` syncs `auchan_*` ticket fields (including solution type) into the submitted form on update and when adding a GLPI solution.
 
 ---
 
@@ -217,11 +214,14 @@ flowchart LR
 
 | Class | Role |
 |-------|------|
-| `Farcsvconfig` | Asset type, mappings, field choices per type, `canImportAssetType` |
-| `Farcsvimport` | Rows, duplicate serial pre-scan, `saveForAsset` for plugin columns |
+| `Farcsvconfig` | Asset type, mappings, field choices per type (`Location`, `Position`, asset fields) |
+| `Farcsvimport` | Rows, duplicate serial pre-scan, cross-asset-type serial guard, location/position resolve |
 | `Entityhelper` | Active entity (incl. 0) |
 
-Duplicate serials in one file: `collectDuplicateSerialsInFile` → skip all matching rows, one error message per serial.
+- **Location** maps to native `locations_id`; **Position** maps to plugin `auchan_position_id`.
+- Location match: exact name/completename or suffix (`Store > Leg-Fru` matches CSV `Leg-Fru`).
+- Duplicate serials in one file: `collectDuplicateSerialsInFile` → skip all matching rows, one error message per serial.
+- Serial already on another asset type (same entity): row skipped with error.
 
 ---
 
@@ -267,4 +267,4 @@ Index check uses `SHOW INDEX` (GLPI has no `DB::indexExists()`).
 
 ## 12. Version
 
-`PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php`: **1.3.0**.
+`PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php`: **1.5.0**.

@@ -55,6 +55,9 @@
         .auchanequipment-config .manager-mapping-row .form-select {
             min-width: 0;
         }
+        .auchanequipment-config .manager-mapping-row .select2-container {
+            width: 100% !important;
+        }
     </style>
 
     {% if config_warnings is not empty %}
@@ -191,7 +194,7 @@
                         <div class="row g-2 mb-2 align-items-center manager-mapping-row">
                             <div class="col-md-5">
                                 <label class="form-label d-md-none small text-muted">{{ __('Category', 'auchanequipment') }}</label>
-                                <select class="form-select"
+                                <select class="form-select manager-category-select"
                                         name="category_managers[{{ loop.index0 }}][itilcategories_id]"
                                         {% if not can_write %}disabled{% endif %}>
                                     <option value="0">{{ __('- Select category -', 'auchanequipment') }}</option>
@@ -202,7 +205,7 @@
                             </div>
                             <div class="col-md-5">
                                 <label class="form-label d-md-none small text-muted">{{ __('Manager (user)', 'auchanequipment') }}</label>
-                                <select class="form-select"
+                                <select class="form-select manager-user-select"
                                         name="category_managers[{{ loop.index0 }}][users_id]"
                                         {% if not can_write %}disabled{% endif %}>
                                     <option value="0">{{ __('- Select user -', 'auchanequipment') }}</option>
@@ -244,7 +247,7 @@
             <div class="row g-2 mb-2 align-items-center manager-mapping-row">
                 <div class="col-md-5">
                     <label class="form-label d-md-none small text-muted">{{ __('Category', 'auchanequipment') }}</label>
-                    <select class="form-select" data-field="category">
+                    <select class="form-select manager-category-select" data-field="category">
                         <option value="0">{{ __('- Select category -', 'auchanequipment') }}</option>
                         {% for cat_id, label in all_categories %}
                             <option value="{{ cat_id }}">{{ label }}</option>
@@ -253,7 +256,7 @@
                 </div>
                 <div class="col-md-5">
                     <label class="form-label d-md-none small text-muted">{{ __('Manager (user)', 'auchanequipment') }}</label>
-                    <select class="form-select" data-field="user">
+                    <select class="form-select manager-user-select" data-field="user">
                         <option value="0">{{ __('- Select user -', 'auchanequipment') }}</option>
                         {% for user_id, user_label in all_users %}
                             <option value="{{ user_id }}">{{ user_label }}</option>
@@ -276,6 +279,46 @@
                 return;
             }
 
+            function destroySearchableSelect(el) {
+                if (!el || !window.jQuery) {
+                    return;
+                }
+                const $el = window.jQuery(el);
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    $el.select2('destroy');
+                }
+                delete el.dataset.auchanSearchSelect;
+            }
+
+            function initSearchableSelect(el) {
+                if (!el || el.dataset.auchanSearchSelect === '1') {
+                    return;
+                }
+                if (window.jQuery && window.jQuery.fn.select2) {
+                    window.jQuery(el).select2({
+                        width: '100%',
+                        minimumResultsForSearch: 0,
+                        dropdownParent: window.jQuery(el).closest('.auchanequipment-config'),
+                    });
+                    el.dataset.auchanSearchSelect = '1';
+                    return;
+                }
+                if (typeof TomSelect !== 'undefined') {
+                    new TomSelect(el, {
+                        create: false,
+                        allowEmptyOption: true,
+                    });
+                    el.dataset.auchanSearchSelect = '1';
+                }
+            }
+
+            function initRowSearchableSelects(row) {
+                if (!row) {
+                    return;
+                }
+                row.querySelectorAll('.manager-category-select, .manager-user-select').forEach(initSearchableSelect);
+            }
+
             function reindexRows() {
                 container.querySelectorAll('.manager-mapping-row').forEach(function (row, index) {
                     const cat = row.querySelector('[data-field="category"]') || row.querySelector('select[name*="itilcategories_id"]');
@@ -290,6 +333,8 @@
             }
 
             function refreshCategoryOptions() {
+                container.querySelectorAll('.manager-mapping-row select[name*="itilcategories_id"]').forEach(destroySearchableSelect);
+
                 const used = new Set();
                 container.querySelectorAll('.manager-mapping-row select[name*="itilcategories_id"]').forEach(function (sel) {
                     const val = sel.value;
@@ -310,6 +355,8 @@
                         }
                     });
                 });
+
+                container.querySelectorAll('.manager-mapping-row select[name*="itilcategories_id"]').forEach(initSearchableSelect);
             }
 
             function bindCategoryChange(row) {
@@ -328,7 +375,12 @@
                 btn.addEventListener('click', function () {
                     const rows = container.querySelectorAll('.manager-mapping-row');
                     if (rows.length <= 1) {
-                        row.querySelectorAll('select').forEach(function (sel) { sel.value = '0'; });
+                        row.querySelectorAll('select').forEach(function (sel) {
+                            destroySearchableSelect(sel);
+                            sel.value = '0';
+                            initSearchableSelect(sel);
+                        });
+                        refreshCategoryOptions();
                         return;
                     }
                     row.remove();
@@ -344,6 +396,7 @@
                 if (last) {
                     bindRemove(last);
                     bindCategoryChange(last);
+                    initRowSearchableSelects(last);
                 }
                 refreshCategoryOptions();
             });
@@ -351,6 +404,7 @@
             container.querySelectorAll('.manager-mapping-row').forEach(function (row) {
                 bindRemove(row);
                 bindCategoryChange(row);
+                initRowSearchableSelects(row);
             });
             refreshCategoryOptions();
         })();

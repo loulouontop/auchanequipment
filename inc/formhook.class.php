@@ -2,6 +2,8 @@
 
 class PluginAuchanequipmentFormhook
 {
+    /** @var array<string, mixed>|null */
+    private static ?array $parsedJsonInput = null;
     private static bool $ticketFormRendered = false;
 
     public static function preItemForm(array $params): void
@@ -84,7 +86,7 @@ class PluginAuchanequipmentFormhook
         }
 
         $input = is_array($item->input ?? null) ? $item->input : [];
-        $result = self::validateAssetInput($input);
+        $result = self::validateAssetInput($input, $item);
         if ($result === false) {
             $item->input = false;
 
@@ -106,7 +108,7 @@ class PluginAuchanequipmentFormhook
         $input = is_array($item->input ?? null) ? $item->input : [];
         $post  = self::collectRequestData($item);
 
-        $result = self::validateAssetInput($input);
+        $result = self::validateAssetInput($input, $item);
         if ($result === false) {
             $item->input = false;
 
@@ -140,20 +142,26 @@ class PluginAuchanequipmentFormhook
     public static function preTicketUpdate(Ticket $ticket)
     {
         $input = is_array($ticket->input ?? null) ? $ticket->input : [];
-        self::tryPersistTicketIntervention($ticket, array_merge($_POST, $_REQUEST, $input));
+        $postData = array_merge($_POST, $_REQUEST, $input);
 
         if ($input === []) {
+            self::tryPersistTicketIntervention($ticket, $postData);
+
             return $input;
         }
         if (!self::isClosingStatus($input, $ticket)) {
+            self::tryPersistTicketIntervention($ticket, $postData);
+
             return $input;
         }
 
-        if (!self::validateMonitoredTicketIntervention($ticket, $input)) {
+        if (!self::validateMonitoredTicketIntervention($ticket, $postData)) {
             $ticket->input = false;
 
             return false;
         }
+
+        self::tryPersistTicketIntervention($ticket, $postData);
 
         return $input;
     }
@@ -178,11 +186,13 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
 
-        if (!self::validateMonitoredTicketIntervention($ticket, $input)) {
+        if (!self::validateMonitoredTicketIntervention($ticket, self::collectInterventionRequestData($solution))) {
             $solution->input = false;
 
             return false;
         }
+
+        self::tryPersistTicketIntervention($ticket, self::collectInterventionRequestData($solution));
 
         return $input;
     }
@@ -234,13 +244,18 @@ class PluginAuchanequipmentFormhook
      * @param array<string, mixed> $input
      * @return array<string, mixed>|false
      */
-    private static function validateAssetInput(array $input)
+    private static function validateAssetInput(array $input, CommonDBTM $item)
     {
         if (!Session::getLoginUserID() || Session::getCurrentInterface() !== 'central') {
             return $input;
         }
+        if (!PluginAuchanequipmentFormui::shouldShowAssetForm($item)) {
+            return $input;
+        }
+
         $request = array_merge($_POST, $_REQUEST, $input);
-        if (!PluginAuchanequipmentComputerfield::hasAssetFieldPostData($input)
+        if ((int) $item->getID() > 0
+            && !PluginAuchanequipmentComputerfield::hasAssetFieldPostData($input)
             && !PluginAuchanequipmentComputerfield::hasAssetFieldPostData($request)) {
             return $input;
         }
@@ -333,8 +348,7 @@ class PluginAuchanequipmentFormhook
             return true;
         }
 
-        $postData = array_merge($_POST, $_REQUEST, $extraPost);
-        self::tryPersistTicketIntervention($ticket, $postData);
+        $postData = self::collectInterventionRequestData(null, $extraPost);
 
         $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
             (int) $ticket->getID(),
@@ -377,11 +391,49 @@ class PluginAuchanequipmentFormhook
 
     private static function collectRequestData(CommonDBTM $item): array
     {
-        $merged = array_merge($_POST, $_REQUEST);
-        if (is_array($item->input ?? null)) {
+        return self::collectInterventionRequestData($item);
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    private static function collectInterventionRequestData(?CommonDBTM $item = null, array $extra = []): array
+    {
+        $merged = array_merge($_POST, $_REQUEST, $extra, self::getParsedJsonInput());
+
+        if ($item !== null && is_array($item->input ?? null)) {
             $merged = array_merge($merged, $item->input);
         }
 
-        return $merged;
+        return PluginAuchanequipmentTicketintervention::normalizeInterventionPost($merged);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function getParsedJsonInput(): array
+    {
+        if (self::$parsedJsonInput !== null) {
+            return self::$parsedJsonInput;
+        }
+
+        self::$parsedJsonInput = [];
+        $raw = file_get_contents('php://input');
+        if (!is_string($raw) || trim($raw) === '') {
+            return self::$parsedJsonInput;
+        }
+
+        $json = json_decode($raw, true);
+        if (!is_array($json)) {
+            return self::$parsedJsonInput;
+        }
+
+        self::$parsedJsonInput = $json;
+        if (isset($json['input']) && is_array($json['input'])) {
+            self::$parsedJsonInput = array_merge($json, $json['input']);
+        }
+
+        return self::$parsedJsonInput;
     }
 }

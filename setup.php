@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.3.0');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '1.5.0');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -37,6 +37,7 @@ function plugin_auchanequipment_bootstrap(): void
         'categorymanager',
         'urlhelper',
         'categorymanagernotify',
+        'managermailtemplate',
         'mailhelper',
         'pluginconfig',
         'pluginlog',

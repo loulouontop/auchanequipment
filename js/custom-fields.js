@@ -199,6 +199,154 @@ function isAuchanComputerFieldName(name) {
     return name.startsWith('_date_auchan_acquisition');
 }
 
+function isAuchanTicketFieldName(name) {
+    if (typeof name !== 'string' || name === '') {
+        return false;
+    }
+    if (name.startsWith('_date_auchan_')) {
+        return true;
+    }
+    return name.startsWith('auchan_') && !AUCHAN_ASSET_FIELD_NAMES.has(name);
+}
+
+function linkAuchanTicketFieldsToItilForm() {
+    const $scope = $('#auchan-ticket-fields');
+    if (!$scope.length) {
+        return;
+    }
+
+    const $forms = $('#itil-object-container form[method="post"], form#main-form').filter(function () {
+        const $form = $(this);
+        return $form.attr('id') === 'main-form'
+            || $form.find('[name="itilcategories_id"]').length > 0
+            || $form.find('input[name="itemtype"][value="Ticket"]').length > 0;
+    });
+
+    $forms.each(function () {
+        const formId = $(this).attr('id');
+        if (!formId) {
+            return;
+        }
+
+        $scope.find('input, select, textarea').each(function () {
+            const $el = $(this);
+            const name = $el.attr('name');
+            if (!isAuchanTicketFieldName(name)) {
+                return;
+            }
+            if ($el.attr('data-auchan-computed')) {
+                return;
+            }
+            $el.attr('form', formId);
+        });
+    });
+}
+
+function getAuchanTicketFieldValue($el) {
+    const $el = window.jQuery($el);
+    if (!$el.length) {
+        return '';
+    }
+    if ($el.is('select')) {
+        const raw = $el.val();
+        if (raw === null || raw === undefined) {
+            return '';
+        }
+        return String(Array.isArray(raw) ? raw[0] : raw);
+    }
+    const value = $el.val();
+    return value === null || value === undefined ? '' : String(value);
+}
+
+function shouldIncludeAuchanTicketField(name, value) {
+    if (value === null || value === undefined) {
+        return false;
+    }
+    const text = String(Array.isArray(value) ? value.join(',') : value).trim();
+    if (text === '') {
+        return false;
+    }
+    if ((name.endsWith('_id') || name.indexOf('types_id') !== -1) && text === '0') {
+        return false;
+    }
+    return true;
+}
+
+function collectAuchanTicketFieldValues() {
+    const values = {};
+    window.jQuery('#auchan-ticket-fields').find('input, select, textarea').each(function () {
+        const $el = window.jQuery(this);
+        const name = $el.attr('name');
+        if (!isAuchanTicketFieldName(name)) {
+            return;
+        }
+        if ($el.attr('data-auchan-computed')) {
+            return;
+        }
+        if (AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
+            return;
+        }
+        if ($el.attr('type') === 'file') {
+            return;
+        }
+        const value = getAuchanTicketFieldValue(this);
+        if (!shouldIncludeAuchanTicketField(name, value)) {
+            return;
+        }
+        values[name] = value;
+    });
+    return values;
+}
+
+function appendAuchanTicketFieldsToPayload(data) {
+    const fields = collectAuchanTicketFieldValues();
+    if (data instanceof FormData) {
+        Object.keys(fields).forEach(function (name) {
+            const value = fields[name];
+            if (value === null || value === undefined) {
+                return;
+            }
+            data.set(name, Array.isArray(value) ? value.join(',') : String(value));
+        });
+        return data;
+    }
+    if (typeof data === 'string') {
+        const params = new URLSearchParams(data);
+        Object.keys(fields).forEach(function (name) {
+            const value = fields[name];
+            if (value === null || value === undefined) {
+                return;
+            }
+            params.set(name, Array.isArray(value) ? value.join(',') : String(value));
+        });
+        return params.toString();
+    }
+    if (data && typeof data === 'object') {
+        return Object.assign({}, data, fields);
+    }
+    return data;
+}
+
+function shouldAttachAuchanTicketFieldsToRequest(url, data) {
+    const target = String(url || '');
+    const body = typeof data === 'string' ? data : '';
+    return /ITILSolution|itilsolution|add.?solution|solution/i.test(target)
+        || /ITILSolution|itilsolution|solutiontypes_id/i.test(body);
+}
+
+function syncAuchanTicketFieldsBeforeSolution($trigger) {
+    if (!$('#auchan-ticket-fields').length) {
+        return;
+    }
+    linkAuchanTicketFieldsToItilForm();
+    const $form = $trigger && $trigger.length ? $trigger.closest('form') : $();
+    if ($form.length) {
+        syncAuchanTicketFieldsToForm($form);
+        return;
+    }
+    syncAuchanTicketFieldsToForm(getItilPropertiesForm($trigger || $()));
+}
+
 function linkAuchanComputerFieldsToAssetForm() {
     const $scope = $('#auchan-computer-fields');
     if (!$scope.length) {
@@ -224,10 +372,12 @@ function linkAuchanComputerFieldsToAssetForm() {
     });
 }
 
-function syncAuchanFieldsToForm($form, $scope, syncClass) {
+function syncAuchanFieldsToForm($form, $scope, syncClass, nameFilter) {
     if (!$scope.length || !$form.length) {
         return;
     }
+
+    const filter = typeof nameFilter === 'function' ? nameFilter : isAuchanComputerFieldName;
 
     $form.find('input.' + syncClass).remove();
 
@@ -247,6 +397,9 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
         if (text === '' && !name.startsWith('_date_')) {
             return;
         }
+        if ((name.endsWith('_id') || name.indexOf('types_id') !== -1) && text === '0') {
+            return;
+        }
         syncedNames.add(name);
         $('<input>', {
             type: 'hidden',
@@ -259,7 +412,7 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
     $scope.find('input, select, textarea').each(function () {
         const $el = $(this);
         const name = $el.attr('name');
-        if (!isAuchanComputerFieldName(name)) {
+        if (!filter(name)) {
             return;
         }
         if ($el.attr('data-auchan-computed')) {
@@ -272,7 +425,7 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
             return;
         }
 
-        let value = $el.val();
+        let value = getAuchanTicketFieldValue($el);
         if (name === 'auchan_acquisition_date') {
             const trimmed = String(value ?? '').trim();
             if (trimmed === '' && ($el.is(':hidden') || !$el.is(':visible'))) {
@@ -293,7 +446,7 @@ function syncAuchanFieldsToForm($form, $scope, syncClass) {
 }
 
 function syncAuchanTicketFieldsToForm($form) {
-    syncAuchanFieldsToForm($form, $('#auchan-ticket-fields'), 'auchan-ticket-sync');
+    syncAuchanFieldsToForm($form, $('#auchan-ticket-fields'), 'auchan-ticket-sync', isAuchanTicketFieldName);
 }
 
 function syncAuchanComputerFieldsToForm($form) {
@@ -326,6 +479,35 @@ function bindAuchanCustomFieldsSubmit() {
         syncAuchanTicketFieldsToForm($form);
     });
 
+    $(document).on('mousedown click', '#itil-footer button[name="add"], #itil-footer button[type="submit"]', function () {
+        syncAuchanTicketFieldsBeforeSolution($(this));
+    });
+
+    $(document).on(
+        'mousedown click',
+        'button[data-bs-target*="solution"], button[data-bs-target*="Solution"], [data-actor-action="add-solution"], [data-glpi-submit*="solution"], [name="add_solution"]',
+        function () {
+            syncAuchanTicketFieldsBeforeSolution($(this));
+        }
+    );
+
+    $(document).on('submit', 'form', function () {
+        if ($('#auchan-ticket-fields').length && /solution|itilsolution/i.test(String(this.action || ''))) {
+            syncAuchanTicketFieldsToForm($(this));
+        }
+    });
+
+    $(document).ajaxSend(function (_event, _jqXHR, settings) {
+        if (!$('#auchan-ticket-fields').length) {
+            return;
+        }
+        if (!shouldAttachAuchanTicketFieldsToRequest(settings.url, settings.data)) {
+            return;
+        }
+        syncAuchanTicketFieldsBeforeSolution($());
+        settings.data = appendAuchanTicketFieldsToPayload(settings.data);
+    });
+
     $(document).on('mousedown click', 'button[name="update"], button[name="add"]', function () {
         const $btn = $(this);
         if ($btn.closest('#itil-footer').length) {
@@ -349,6 +531,7 @@ function initAuchanCustomFields() {
         linkAuchanComputerFieldsToAssetForm();
         initAuchanComputerFields($computer);
     }
+    linkAuchanTicketFieldsToItilForm();
     applyAuchanLabourVisibility();
     applyAuchanTicketScopeVisibility();
     $('#auchan-ticket-fields').each(function () {
