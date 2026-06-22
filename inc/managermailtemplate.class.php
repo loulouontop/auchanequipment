@@ -54,12 +54,12 @@ class PluginAuchanequipmentManagermailtemplate
             . "Accesați tichetul: " . ($ticketUrl !== '' ? $ticketUrl : '-') . "\n";
 
         $rows = [
-            __('Ticket #', 'auchanequipment')           => (string) $ticketId,
-            __('Equipment type', 'auchanequipment')      => $display($equipmentType),
-            __('Serial number', 'auchanequipment')       => $display($serial),
-            __('Location', 'auchanequipment')            => $display($location),
-            __('Problem description', 'auchanequipment') => $display($description),
-            __('Report date', 'auchanequipment')         => $display($created),
+            'Tichet #'            => (string) $ticketId,
+            'Tip echipament'      => $display($equipmentType),
+            'Număr de serie'      => $display($serial),
+            'Locație'             => $display($location),
+            'Descriere problemă'  => $display($description),
+            'Data raportării'     => $display($created),
         ];
 
         $bodyHtml = self::renderHtml($rows, $ticketUrl);
@@ -100,7 +100,7 @@ class PluginAuchanequipmentManagermailtemplate
                 . '<a href="' . self::escape($ticketUrl) . '" target="_blank" rel="noopener noreferrer"'
                 . ' style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#FFFFFF;'
                 . 'text-decoration:none;border-radius:6px;background:' . self::COLOR_PRIMARY . ';">'
-                . self::escape(__('Open ticket', 'auchanequipment'))
+                . self::escape('Accesați tichetul')
                 . '</a></td></tr></table>'
                 . '<p style="margin:8px 0 0;font-size:12px;color:' . self::COLOR_MUTED . ';word-break:break-all;">'
                 . self::escape($ticketUrl)
@@ -109,7 +109,7 @@ class PluginAuchanequipmentManagermailtemplate
 
         return '<!DOCTYPE html>'
             . '<html lang="ro"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">'
-            . '<title>' . self::escape(__('Equipment in service', 'auchanequipment')) . '</title></head>'
+            . '<title>' . self::escape('Echipament în service') . '</title></head>'
             . '<body style="margin:0;padding:0;background:#F0F0F0;font-family:Arial,Helvetica,sans-serif;color:'
             . self::COLOR_TEXT . ';">'
             . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F0F0F0;padding:24px 12px;">'
@@ -121,19 +121,19 @@ class PluginAuchanequipmentManagermailtemplate
             . 'padding:28px 32px 24px;">'
             . '<div style="font-size:13px;letter-spacing:2px;font-weight:700;color:rgba(255,255,255,0.92);">AUCHAN</div>'
             . '<div style="margin-top:10px;font-size:24px;line-height:1.25;font-weight:700;color:#FFFFFF;">'
-            . self::escape(__('Equipment reported with issues', 'auchanequipment'))
+            . self::escape('Echipament raportat cu probleme')
             . '</div>'
             . '<div style="margin-top:8px;display:inline-block;padding:6px 12px;border-radius:999px;'
             . 'background:rgba(255,255,255,0.18);font-size:12px;font-weight:700;color:#FFFFFF;letter-spacing:0.4px;">'
-            . self::escape(__('In service notification', 'auchanequipment'))
+            . self::escape('Notificare în service')
             . '</div></td></tr>'
             . '<tr><td style="padding:32px 32px 24px;">'
             . '<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:' . self::COLOR_TEXT . ';">'
-            . self::escape(__('Hello,', 'auchanequipment'))
+            . self::escape('Bună ziua,')
             . '</p>'
             . '<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:' . self::COLOR_MUTED . ';">'
             . self::escape(
-                __('An asset in your area of responsibility has been reported with problems:', 'auchanequipment')
+                'Un echipament din zona dumneavoastră de responsabilitate a fost raportat cu probleme:'
             )
             . '</p>'
             . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"'
@@ -144,7 +144,7 @@ class PluginAuchanequipmentManagermailtemplate
             . '</td></tr>'
             . '<tr><td style="padding:18px 32px 24px;background:' . self::COLOR_BG_SOFT . ';border-top:1px solid '
             . self::COLOR_BORDER . ';font-size:12px;line-height:1.5;color:' . self::COLOR_MUTED . ';">'
-            . self::escape(__('Automatic notification from GLPI — Auchan Equipment Management.', 'auchanequipment'))
+            . self::escape('Notificare automată din GLPI — Auchan Equipment Management.')
             . '</td></tr>'
             . '</table></td></tr></table></body></html>';
     }
