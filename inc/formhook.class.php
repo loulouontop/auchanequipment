@@ -150,6 +150,11 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
         if (!self::isClosingStatus($input, $ticket)) {
+            if (!self::validateMonitoredTicketInterventionForSave($ticket, $postData)) {
+                $ticket->input = false;
+
+                return false;
+            }
             self::tryPersistTicketIntervention($ticket, $postData);
 
             return $input;
@@ -335,6 +340,26 @@ class PluginAuchanequipmentFormhook
                 sprintf('Ticket intervention save failed for ticket #%d.', $id)
             );
         }
+    }
+
+    /**
+     * @param array<string, mixed> $extraPost
+     */
+    private static function validateMonitoredTicketInterventionForSave(Ticket $ticket, array $extraPost = []): bool
+    {
+        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return true;
+        }
+
+        $postData = self::collectInterventionRequestData(null, $extraPost);
+
+        $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
+            (int) $ticket->getID(),
+            $postData
+        );
+
+        return PluginAuchanequipmentTicketintervention::validatePostForSave($post) !== false;
     }
 
     /**

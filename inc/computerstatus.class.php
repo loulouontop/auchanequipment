@@ -12,9 +12,9 @@ class PluginAuchanequipmentComputerstatus
 
 {
 
-    public const STATE_UNDER_REPAIR = 'Under Repair';
+    public const STATE_ON_TICKET_OPEN  = 'In Service';
 
-    public const STATE_IN_SERVICE   = 'In Service';
+    public const STATE_ON_TICKET_CLOSE = 'In functiune';
 
 
 
@@ -134,7 +134,7 @@ class PluginAuchanequipmentComputerstatus
 
         foreach (self::getLinkedAssets($ticketId) as $link) {
 
-            self::setAssetState($link['itemtype'], $link['items_id'], self::STATE_IN_SERVICE);
+            self::setAssetState($link['itemtype'], $link['items_id'], self::STATE_ON_TICKET_CLOSE);
 
         }
 
@@ -370,7 +370,7 @@ class PluginAuchanequipmentComputerstatus
 
 
 
-        self::setAssetState($itemtype, $itemsId, self::STATE_UNDER_REPAIR);
+        self::setAssetState($itemtype, $itemsId, self::STATE_ON_TICKET_OPEN);
 
     }
 

@@ -77,7 +77,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     /**
      * @param array<string, mixed> $row
      */
-    public static function formatNumericForFormDisplay(array $row, string $field): string
+    public static function formatNumericForFormDisplay(array $row, string $field, bool $hideZero = false): string
     {
         if ($row === [] || !array_key_exists($field, $row)) {
             return '';
@@ -88,7 +88,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             return '';
         }
 
-        if (is_numeric($value) && (float) $value == 0.0) {
+        if ($hideZero && is_numeric($value) && (float) $value == 0.0) {
+            return '';
+        }
+
+        if (!$hideZero && is_numeric($value) && (float) $value == 0.0) {
             $hasSavedContext = trim((string) ($row['acquisition_date'] ?? '')) !== ''
                 || trim((string) ($row['solution_type'] ?? '')) !== ''
                 || trim((string) ($row['labour_type'] ?? '')) !== '';
@@ -109,6 +113,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         }
 
         return self::formatNumericDisplay($value);
+    }
+
+    public static function formatInterventionNumericForFormDisplay(array $row, string $field): string
+    {
+        return self::formatNumericForFormDisplay($row, $field, true);
     }
 
     public static function isNumericFieldFilled($value): bool
@@ -273,14 +282,13 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         if ($warrantyComment === '' && $existing !== []) {
             $warrantyComment = ((int) ($existing['covered_by_warranty'] ?? 0)) === 1 ? '1' : '0';
         }
-        $coveredByWarranty = ($warrantyComment === '1') ? 1 : (($warrantyComment === '0') ? 0 : (int) ($existing['covered_by_warranty'] ?? 0));
+        $coveredByWarranty = self::resolveCoveredByWarrantyForSave($post, $existing, $warrantyComment);
 
-        $labourCost = self::isNumericFieldFilled($post['auchan_labour_cost'] ?? '')
-            ? (float) $post['auchan_labour_cost']
-            : (float) ($existing['labour_cost'] ?? 0);
-        $labourHours = self::isNumericFieldFilled($post['auchan_labour_hours'] ?? '')
-            ? (float) $post['auchan_labour_hours']
-            : (float) ($existing['labour_hours'] ?? 0);
+        $labourCost = self::resolveNumericForSave($post, $existing, 'auchan_labour_cost', 'labour_cost');
+        $labourHours = self::resolveNumericForSave($post, $existing, 'auchan_labour_hours', 'labour_hours');
+        $partnerCost = self::resolveNumericForSave($post, $existing, 'auchan_partner_cost', 'partner_cost');
+        $travelCost = self::resolveNumericForSave($post, $existing, 'auchan_travel_cost', 'travel_cost');
+        $travelDistance = self::resolveNumericForSave($post, $existing, 'auchan_travel_distance_km', 'travel_distance_km');
 
         $data = [
             'tickets_id'          => $ticketsId,
@@ -292,24 +300,18 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             'parts_product_code'  => array_key_exists('auchan_parts_product_code', $post)
                 ? trim((string) ($post['auchan_parts_product_code'] ?? ''))
                 : (string) ($existing['parts_product_code'] ?? ''),
-            'labour_cost'         => $labourCost,
-            'labour_hours'        => $labourHours,
-            'labour_hourly_rate'  => self::computeHourlyRate($labourCost, $labourHours),
-            'partner_cost'        => self::isNumericFieldFilled($post['auchan_partner_cost'] ?? '')
-                ? (float) $post['auchan_partner_cost']
-                : (float) ($existing['partner_cost'] ?? 0),
+            'labour_cost'         => $labourCost ?? 0.0,
+            'labour_hours'        => $labourHours ?? 0.0,
+            'labour_hourly_rate'  => self::computeHourlyRate($labourCost ?? 0.0, $labourHours ?? 0.0),
+            'partner_cost'        => $partnerCost ?? 0.0,
             'partner_name'        => array_key_exists('auchan_partner_name', $post)
                 ? trim((string) ($post['auchan_partner_name'] ?? ''))
                 : (string) ($existing['partner_name'] ?? ''),
             'partner_invoice_no'  => array_key_exists('auchan_partner_invoice_no', $post)
                 ? trim((string) ($post['auchan_partner_invoice_no'] ?? ''))
                 : (string) ($existing['partner_invoice_no'] ?? ''),
-            'travel_cost'         => self::isNumericFieldFilled($post['auchan_travel_cost'] ?? '')
-                ? (float) $post['auchan_travel_cost']
-                : (float) ($existing['travel_cost'] ?? 0),
-            'travel_distance_km'  => self::isNumericFieldFilled($post['auchan_travel_distance_km'] ?? '')
-                ? (float) $post['auchan_travel_distance_km']
-                : (float) ($existing['travel_distance_km'] ?? 0),
+            'travel_cost'         => $travelCost ?? 0.0,
+            'travel_distance_km'  => $travelDistance ?? 0.0,
             'covered_by_warranty' => $coveredByWarranty,
         ];
         $data['total_cost'] = self::computeTotal($data);
@@ -401,6 +403,9 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
                 if (!self::isNumericFieldFilled($value)) {
                     continue;
                 }
+                if (is_numeric($value) && (float) $value == 0.0) {
+                    continue;
+                }
             }
             $post[$postKey] = $value;
         }
@@ -409,11 +414,72 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $existing
+     */
+    private static function resolveCoveredByWarrantyForSave(array $post, array $existing, string $warrantyComment): int
+    {
+        if ($warrantyComment === '1') {
+            return 1;
+        }
+        if ($warrantyComment === '0') {
+            return 0;
+        }
+        if (array_key_exists(PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME, $post)) {
+            return 0;
+        }
+
+        return (int) ($existing['covered_by_warranty'] ?? 0);
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $existing
+     */
+    private static function resolveNumericForSave(
+        array $post,
+        array $existing,
+        string $postKey,
+        string $rowKey
+    ): ?float {
+        if (array_key_exists($postKey, $post) && self::isNumericFieldFilled($post[$postKey])) {
+            return (float) $post[$postKey];
+        }
+        if ($existing !== [] && self::isNumericFieldFilled($existing[$rowKey] ?? '')) {
+            return (float) $existing[$rowKey];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    public static function validatePostForSave(array $post)
+    {
+        $post = self::normalizeInterventionPost($post);
+        if (!self::hasMeaningfulInterventionData($post)) {
+            return $post;
+        }
+
+        return self::validateInterventionRequiredFields($post);
+    }
+
+    /**
      * @return array<string, mixed>|false
      */
     public static function validatePostForClosure(array $post)
     {
         $post = self::normalizeInterventionPost($post);
+
+        return self::validateInterventionRequiredFields($post);
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    private static function validateInterventionRequiredFields(array $post)
+    {
         $errors = [];
 
         if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
@@ -449,8 +515,10 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             foreach ($errors as $msg) {
                 Session::addMessageAfterRedirect($msg, false, ERROR);
             }
+
             return false;
         }
+
         return $post;
     }
 
@@ -479,7 +547,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     {
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
-        $getNumeric = static fn(string $k): string => self::formatNumericForFormDisplay($row, $k);
+        $getNumeric = static fn(string $k): string => self::formatInterventionNumericForFormDisplay($row, $k);
 
         $labourType = $get('labour_type', '');
         $totalCost = (float) ($row['total_cost'] ?? 0);
