@@ -450,13 +450,39 @@ class PluginAuchanequipmentComputerstatus
 
 
 
-        $updated = $item->update([
+        $input = [
 
             'id'        => $itemsId,
 
             'states_id' => $stateId,
 
-        ]);
+        ];
+
+
+
+        $updated = false;
+
+        if ($item->can($itemsId, UPDATE)) {
+
+            $updated = (bool) $item->update($input, ['disable_notif' => true]);
+
+        }
+
+
+
+        if (!$updated) {
+
+            global $DB;
+
+            $table = $item::getTable();
+
+            if ($DB->tableExists($table) && $DB->fieldExists($table, 'states_id')) {
+
+                $updated = (bool) $DB->update($table, ['states_id' => $stateId], ['id' => $itemsId]);
+
+            }
+
+        }
 
 
 

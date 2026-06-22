@@ -254,8 +254,7 @@ class PluginAuchanequipmentFormhook
         }
 
         $request = array_merge($_POST, $_REQUEST, $input);
-        if ((int) $item->getID() > 0
-            && !PluginAuchanequipmentComputerfield::hasAssetFieldPostData($input)
+        if (!PluginAuchanequipmentComputerfield::hasAssetFieldPostData($input)
             && !PluginAuchanequipmentComputerfield::hasAssetFieldPostData($request)) {
             return $input;
         }

@@ -5,49 +5,18 @@
  */
 class PluginAuchanequipmentCategorymanagernotify
 {
-    /** @var array<int, true> */
-    private static array $deferredTicketIds = [];
-
-    private static bool $shutdownRegistered = false;
-
     public static function deferNotifyForTicket(int $ticketId): void
     {
         if ($ticketId <= 0) {
             return;
         }
-        self::$deferredTicketIds[$ticketId] = true;
-        self::registerShutdownProcessor();
-    }
 
-    private static function registerShutdownProcessor(): void
-    {
-        if (self::$shutdownRegistered) {
-            return;
-        }
-        self::$shutdownRegistered = true;
-        register_shutdown_function([self::class, 'processDeferredNotifications']);
-    }
-
-    public static function processDeferredNotifications(): void
-    {
-        if (self::$deferredTicketIds === []) {
+        $ticket = new Ticket();
+        if (!$ticket->getFromDB($ticketId)) {
             return;
         }
 
-        $ids = array_keys(self::$deferredTicketIds);
-        self::$deferredTicketIds = [];
-
-        foreach ($ids as $ticketId) {
-            $ticketId = (int) $ticketId;
-            if ($ticketId <= 0) {
-                continue;
-            }
-            $ticket = new Ticket();
-            if (!$ticket->getFromDB($ticketId)) {
-                continue;
-            }
-            self::notifyForTicket($ticket);
-        }
+        self::notifyForTicket($ticket);
     }
 
     public static function notifyForTicket(Ticket $ticket): void
@@ -123,6 +92,9 @@ class PluginAuchanequipmentCategorymanagernotify
         }
 
         $computersId = (int) ($_POST[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
+        if ($computersId <= 0 && is_array($ticket->input ?? null)) {
+            $computersId = (int) ($ticket->input[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
+        }
         if ($computersId > 0) {
             $ids[] = $computersId;
         }
@@ -149,11 +121,25 @@ class PluginAuchanequipmentCategorymanagernotify
         return null;
     }
 
+    private static function ensureMailTemplateLoaded(): void
+    {
+        if (class_exists('PluginAuchanequipmentManagermailtemplate', false)) {
+            return;
+        }
+
+        $path = __DIR__ . '/managermailtemplate.class.php';
+        if (is_readable($path)) {
+            require_once $path;
+        }
+    }
+
     /**
      * @return array{subject: string, body: string, body_html: string}
      */
     private static function buildMailContent(Ticket $ticket, ?Computer $computer): array
     {
+        self::ensureMailTemplateLoaded();
+
         $ticketId = (int) $ticket->getID();
 
         $equipmentType = '';

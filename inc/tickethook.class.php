@@ -455,37 +455,53 @@ class PluginAuchanequipmentTickethook
 
 
     private static function linkComputerToTicket(int $ticketId, int $computersId): void
-
     {
-
-        $itemTicket = new Item_Ticket();
-
-        if ($itemTicket->getFromDBByCrit([
-
-            'tickets_id' => $ticketId,
-
-            'itemtype'   => Computer::getType(),
-
-            'items_id'   => $computersId,
-
-        ])) {
-
+        if ($ticketId <= 0 || $computersId <= 0) {
             return;
-
         }
 
-
-
-        $itemTicket->add([
-
+        $itemTicket = new Item_Ticket();
+        if ($itemTicket->getFromDBByCrit([
             'tickets_id' => $ticketId,
-
             'itemtype'   => Computer::getType(),
-
             'items_id'   => $computersId,
+        ])) {
+            return;
+        }
 
-        ]);
+        $input = [
+            'tickets_id' => $ticketId,
+            'itemtype'   => Computer::getType(),
+            'items_id'   => $computersId,
+        ];
 
+        if ($itemTicket->can(-1, CREATE, $input)) {
+            $added = $itemTicket->add($input, ['disable_notif' => true]);
+            if ($added) {
+                return;
+            }
+        }
+
+        global $DB;
+        if (!$DB->tableExists(Item_Ticket::getTable())) {
+            Toolbox::logInFile(
+                'php-errors',
+                sprintf(
+                    'auchanequipment: could not link computer #%d to ticket #%d (no Item_Ticket right).',
+                    $computersId,
+                    $ticketId
+                )
+            );
+
+            return;
+        }
+
+        $DB->insert(Item_Ticket::getTable(), $input);
+
+        $ticket = new Ticket();
+        if ($ticket->getFromDB($ticketId)) {
+            PluginAuchanequipmentComputerstatus::applyForLinkedAsset($ticket, Computer::getType(), $computersId);
+        }
     }
 
 
@@ -527,21 +543,35 @@ class PluginAuchanequipmentTickethook
 
 
         $followup = new ITILFollowup();
-
-        $followup->add([
-
+        $input = [
             'itemtype'   => Ticket::getType(),
-
             'items_id'   => $ticketId,
-
             'content'    => $content,
-
             'is_private' => 0,
-
             'users_id'   => Session::getLoginUserID() ?: 0,
+        ];
 
-        ]);
+        if (!$followup->can(-1, CREATE, $input)) {
+            Toolbox::logInFile(
+                'php-errors',
+                sprintf(
+                    'auchanequipment: skipped asset summary follow-up on ticket #%d (insufficient rights).',
+                    $ticketId
+                )
+            );
 
+            return;
+        }
+
+        if (!$followup->add($input, ['disable_notif' => true])) {
+            Toolbox::logInFile(
+                'php-errors',
+                sprintf(
+                    'auchanequipment: could not add asset summary follow-up on ticket #%d.',
+                    $ticketId
+                )
+            );
+        }
     }
 
 

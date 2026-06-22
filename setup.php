@@ -36,9 +36,9 @@ function plugin_auchanequipment_bootstrap(): void
         'computerstatus',
         'categorymanager',
         'urlhelper',
-        'categorymanagernotify',
-        'managermailtemplate',
         'mailhelper',
+        'managermailtemplate',
+        'categorymanagernotify',
         'pluginconfig',
         'pluginlog',
         'servicecard',
@@ -118,6 +118,7 @@ function plugin_init_auchanequipment(): void
     }
 
     Plugin::registerClass('PluginAuchanequipmentPosition');
+    Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');
     Plugin::registerClass('PluginAuchanequipmentServicecard', ['addtabon' => ['Computer']]);
     Plugin::registerClass('PluginAuchanequipmentLabourtype');
     Plugin::registerClass('PluginAuchanequipmentWarrantyanswer');

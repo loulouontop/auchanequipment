@@ -329,6 +329,8 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
             $acquisitionPrice = (float) $post['auchan_acquisition_price'];
         } elseif ($existing !== []) {
             $acquisitionPrice = (float) ($existing['acquisition_price'] ?? 0);
+        } else {
+            $acquisitionPrice = 0.0;
         }
 
         $warrantyMonths = null;
@@ -337,6 +339,8 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
             $warrantyMonths = (int) $post['auchan_warranty_months'];
         } elseif ($existing !== []) {
             $warrantyMonths = (int) ($existing['warranty_months'] ?? 0);
+        } else {
+            $warrantyMonths = 0;
         }
 
         if ($acquisitionDate === '' && $existing !== []) {
@@ -348,8 +352,16 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
             $positionId = (int) ($existing['position_id'] ?? 0);
         }
 
-        if ($acquisitionPrice === null || $warrantyMonths === null) {
-            return false;
+        $explicitExpiry = trim((string) ($post['auchan_warranty_expiry_date'] ?? ''));
+        if ($existing === []
+            && $acquisitionDate === ''
+            && $positionId <= 0
+            && $explicitExpiry === ''
+            && !array_key_exists('auchan_acquisition_price', $post)
+            && !array_key_exists('auchan_warranty_months', $post)
+            && !array_key_exists(PluginAuchanequipmentFormui::POSITION_FIELD_NAME, $post)
+            && !array_key_exists('auchan_warranty_expiry_date', $post)) {
+            return true;
         }
 
         $warrantyExpiry = self::resolveWarrantyExpiryForSave(
