@@ -5,18 +5,17 @@
  */
 class PluginAuchanequipmentComputersn
 {
-    public const MSG_NOT_FOUND_DEFAULT = 'Numărul de serie (SN) nu există în baza noastră de date. Dacă sunteți sigur că este corect, vă rugăm să deschideți un tichet pentru solicitarea adăugării echipamentului în baza de date, folosind categoria „Adăugare echipament în Solaris”. După confirmarea și adăugarea echipamentului în baza de date de către echipa IT, veți putea deschide un tichet pentru defectul întâmpinat.';
-
-    public const FOLLOWUP_MARKER = '--- Echipament asociat ---';
-
     public static function getNotFoundMessage(): string
     {
-        return self::MSG_NOT_FOUND_DEFAULT;
+        return __(
+            'The serial number (SN) does not exist in our database. If you are sure it is correct, please open a ticket to request adding the equipment to the database, using the category "Add equipment to Solaris". After the IT team confirms and adds the equipment to the database, you will be able to open a ticket for the defect encountered.',
+            'auchanequipment'
+        );
     }
 
     public static function getFollowupMarker(): string
     {
-        return self::FOLLOWUP_MARKER;
+        return __('--- Associated equipment ---', 'auchanequipment');
     }
 
     public static function findComputerBySerial(string $serial, int $entityId): ?Computer
@@ -118,7 +117,7 @@ class PluginAuchanequipmentComputersn
             'autofill'          => [
                 'locations_id' => $locationId > 0 ? $locationId : '',
                 'name'         => sprintf(
-                    'Problemă - %1$s (%2$s)',
+                    __('Problem - %1$s (%2$s)', 'auchanequipment'),
                     $title,
                     $serial
                 ),
@@ -132,20 +131,20 @@ class PluginAuchanequipmentComputersn
     public static function formatAssetSummaryForTicket(array $payload): string
     {
         $lines = [
-            self::FOLLOWUP_MARKER,
+            self::getFollowupMarker(),
         ];
         $fields = [
-            'Număr de serie'     => (string) ($payload['serial'] ?? ''),
-            'Nume'               => (string) ($payload['name'] ?? ''),
-            'Model'              => (string) ($payload['model'] ?? ''),
-            'Tip'                => (string) ($payload['type'] ?? ''),
-            'Producător'         => (string) ($payload['manufacturer'] ?? ''),
-            'Locație'            => (string) ($payload['location'] ?? ''),
-            'Poziție'            => (string) ($payload['position'] ?? ''),
-            'Stare'              => (string) ($payload['state'] ?? ''),
-            'Utilizator'         => (string) ($payload['user'] ?? ''),
-            'Data achiziție'     => (string) ($payload['acquisition_date'] ?? ''),
-            'Expirare garanție'  => (string) ($payload['warranty_expiry'] ?? ''),
+            __('Serial number', 'auchanequipment')     => (string) ($payload['serial'] ?? ''),
+            __('Name', 'auchanequipment')               => (string) ($payload['name'] ?? ''),
+            __('Model', 'auchanequipment')              => (string) ($payload['model'] ?? ''),
+            __('Type', 'auchanequipment')               => (string) ($payload['type'] ?? ''),
+            __('Manufacturer', 'auchanequipment')       => (string) ($payload['manufacturer'] ?? ''),
+            __('Location', 'auchanequipment')           => (string) ($payload['location'] ?? ''),
+            __('Position', 'auchanequipment')           => (string) ($payload['position'] ?? ''),
+            __('Status', 'auchanequipment')             => (string) ($payload['state'] ?? ''),
+            __('User', 'auchanequipment')               => (string) ($payload['user'] ?? ''),
+            __('Acquisition date', 'auchanequipment')   => (string) ($payload['acquisition_date'] ?? ''),
+            __('Warranty expiry', 'auchanequipment')    => (string) ($payload['warranty_expiry'] ?? ''),
         ];
         foreach ($fields as $label => $value) {
             if ($value !== '') {
@@ -154,7 +153,7 @@ class PluginAuchanequipmentComputersn
         }
         $comment = (string) ($payload['comment'] ?? '');
         if ($comment !== '') {
-            $lines[] = 'Comentariu: ' . $comment;
+            $lines[] = __('Comment', 'auchanequipment') . ': ' . $comment;
         }
         return implode("\n", $lines);
     }

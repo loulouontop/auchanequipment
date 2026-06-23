@@ -38,6 +38,8 @@ function plugin_auchanequipment_install(array $params = []): bool
         PluginAuchanequipmentPluginconfig::seedDefaults();
     }
 
+    plugin_auchanequipment_clear_translation_cache();
+
     return true;
 
 }
@@ -75,7 +77,22 @@ function plugin_auchanequipment_upgrade($version): bool
         }
     }
 
+    plugin_auchanequipment_clear_translation_cache();
+
     return true;
+}
+
+function plugin_auchanequipment_clear_translation_cache(): void
+{
+    if (!class_exists(\Glpi\Cache\CacheManager::class, false)) {
+        return;
+    }
+
+    try {
+        (new \Glpi\Cache\CacheManager())->getTranslationsCacheInstance()->clear();
+    } catch (Throwable) {
+        // Ignore cache backend issues during upgrade.
+    }
 }
 
 function plugin_auchanequipment_uninstall(): bool

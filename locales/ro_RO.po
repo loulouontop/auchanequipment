@@ -1,0 +1,583 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: auchanequipment\n"
+"POT-Creation-Date: 2026-06-23 11:19+0000\n"
+"PO-Revision-Date: 2026-06-23 11:19+0000\n"
+"Language: ro_RO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));\n"
+
+msgid "- Select category -"
+msgstr "- Selectați categoria -"
+
+msgid "- Select field -"
+msgstr "- Selectați câmpul -"
+
+msgid "- Select user -"
+msgstr "- Selectați utilizatorul -"
+
+msgid "--- Associated equipment ---"
+msgstr "--- Echipament asociat ---"
+
+msgid "Acquisition date"
+msgstr "Data achiziție"
+
+msgid "Acquisition date is mandatory."
+msgstr "Data achiziției este obligatorie."
+
+msgid "Acquisition price"
+msgstr "Preț achiziție"
+
+msgid "Acquisition price is mandatory."
+msgstr "Prețul achiziției este obligatoriu."
+
+msgid "Active entity"
+msgstr "Entitate activă"
+
+msgid "Add mapping"
+msgstr "Adăugați mapare"
+
+msgid "Asset field"
+msgstr "Câmp activ"
+
+msgid "Asset type"
+msgstr "Tip activ"
+
+msgid "Associated tickets"
+msgstr "Tichete asociate"
+
+msgid "Auchan Equipment"
+msgstr "Auchan Equipment"
+
+msgid "Auchan Equipment - configuration"
+msgstr "Auchan Equipment - configurare"
+
+msgid "CSV column header"
+msgstr "Antet coloană CSV"
+
+msgid "CSV file"
+msgstr "Fișier CSV"
+
+msgid "CSV headers in file: %s"
+msgstr "Antete CSV din fișier: %s"
+
+msgid "CSV mapping must include the asset model field."
+msgstr "Maparea CSV trebuie să includă câmpul model al activului."
+
+msgid "CSV mapping must include the asset serial field."
+msgstr "Maparea CSV trebuie să includă câmpul serie al activului."
+
+msgid "Cannot open CSV."
+msgstr "Nu se poate deschide fișierul CSV."
+
+msgid "Cannot read uploaded file."
+msgstr "Nu se poate citi fișierul încărcat."
+
+msgid "Categories - serial number check (self-service)"
+msgstr "Categorii - verificare număr de serie (self-service)"
+
+msgid "Category"
+msgstr "Categorie"
+
+msgid "Category manager notifications saved."
+msgstr "Notificările managerului pe categorie au fost salvate."
+
+msgid ""
+"Choose the GLPI asset type, map each CSV column header to an asset field, "
+"then import. Location uses two columns: store and position in store "
+"(combined as \"Store > Position\"). Serial and model are required. Duplicate"
+" serial numbers in the same file are skipped. Entity = your current active "
+"entity. Same serial in that entity = update."
+msgstr ""
+"Alegeți tipul de activ GLPI, mapați fiecare antet de coloană CSV la un câmp "
+"de activ, apoi importați. Locația folosește două coloane: magazin și poziție"
+" în magazin (combinate ca „Magazin > Poziție”). Seria și modelul sunt "
+"obligatorii. Numerele de serie duplicate în același fișier sunt ignorate. "
+"Entitatea = entitatea activă curentă. Aceeași serie în acea entitate = "
+"actualizare."
+
+msgid "Comment"
+msgstr "Comentariu"
+
+msgid "Computer not found."
+msgstr "Computerul nu a fost găsit."
+
+msgid "Configuration warning"
+msgstr "Avertisment configurare"
+
+msgid "Cost"
+msgstr "Cost"
+
+msgid "Cost (RON)"
+msgstr "Cost (RON)"
+
+msgid "Covered by warranty"
+msgstr "Acoperit de garanție"
+
+msgid ""
+"Covered by warranty is mandatory when adding a solution or closing the "
+"ticket."
+msgstr ""
+"Câmpul \"Acoperit de garanție\" este obligatoriu atunci când se adaugă tipul"
+" soluției sau se închide tichetul."
+
+msgid "Created"
+msgstr "Creat"
+
+msgid "Distance (km)"
+msgstr "Distanță (km)"
+
+msgid "Download"
+msgstr "Descărcare"
+
+msgid "Download latest"
+msgstr "Descărcați ultima versiune"
+
+msgid "Dropdown is not installed. Disable and enable the plugin."
+msgstr ""
+"Lista derulantă nu este instalată. Dezactivați și reactivați pluginul."
+
+msgid "Equipment"
+msgstr "Echipament"
+
+msgid "External labour"
+msgstr "Service extern"
+
+msgid "External partner cost"
+msgstr "Cost partener extern"
+
+msgid ""
+"External partner cost is mandatory when adding a solution or closing the "
+"ticket."
+msgstr ""
+"Costul partenerului extern este obligatoriu atunci când se adaugă tipul "
+"soluției sau se închide tichetul."
+
+msgid "FAR CSV field mappings saved."
+msgstr "Mapările câmpurilor FAR CSV au fost salvate."
+
+msgid "FAR CSV import"
+msgstr "Import FAR CSV"
+
+msgid "GLPI solution types are not available."
+msgstr "Tipurile de soluție GLPI nu sunt disponibile."
+
+msgid "Generate document"
+msgstr "Generați document"
+
+msgid "Generated documents"
+msgstr "Documente generate"
+
+msgid "Hourly rate"
+msgstr "Tarif orar"
+
+msgid "Hours worked"
+msgstr "Ore lucrate"
+
+msgid ""
+"Hours worked is mandatory when adding a solution or closing the ticket."
+msgstr ""
+"Numărul de ore lucrate este obligatoriu atunci când se adaugă tipul soluției"
+" sau se închide tichetul."
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Import"
+msgstr "Import"
+
+msgid ""
+"Import finished. Created: %1$d, updated: %2$d, skipped: %3$d. New models: "
+"%4$d, new locations: %5$d."
+msgstr ""
+"Import finalizat. Create: %1$d, actualizate: %2$d, ignorate: %3$d. Modele "
+"noi: %4$d, locații noi: %5$d."
+
+msgid "Import messages (last run)"
+msgstr "Mesaje import (ultima rulare)"
+
+msgid "Internal labour"
+msgstr "Service intern"
+
+msgid "Internal labour cost"
+msgstr "Cost manoperă internă"
+
+msgid ""
+"Internal labour cost is mandatory when adding a solution or closing the "
+"ticket."
+msgstr ""
+"Costul manoperei este obligatoriu atunci când se adaugă tipul soluției sau "
+"se închide tichetul."
+
+msgid "Invalid item."
+msgstr "Element invalid."
+
+msgid "Invoice number"
+msgstr "Număr factură"
+
+msgid "Labour type is mandatory when adding a solution or closing the ticket."
+msgstr "Tipul de servisare este obligatoriu."
+
+msgid "Line %d: asset class unavailable, skipped."
+msgstr "Linia %d: clasa activului indisponibilă, ignorată."
+
+msgid "Line %d: could not create model \"%s\"."
+msgstr "Linia %d: nu s-a putut crea modelul „%s”."
+
+msgid "Line %d: could not resolve location \"%s\"."
+msgstr "Linia %d: nu s-a putut rezolva locația „%s”."
+
+msgid "Line %d: create failed for serial %s."
+msgstr "Linia %d: crearea pentru seria %s a eșuat."
+
+msgid "Line %d: empty model, skipped."
+msgstr "Linia %d: model gol, ignorat."
+
+msgid "Line %d: empty serial, skipped."
+msgstr "Linia %d: serie goală, ignorată."
+
+msgid "Line %d: not enough columns, skipped."
+msgstr "Linia %d: coloane insuficiente, ignorată."
+
+msgid "Line %d: serial %s already exists on asset type %s."
+msgstr "Linia %d: seria %s există deja pentru tipul de activ %s."
+
+msgid "Line %d: unsupported asset type, skipped."
+msgstr "Linia %d: tip de activ neacceptat, ignorat."
+
+msgid "Line %d: update failed for serial %s."
+msgstr "Linia %d: actualizarea pentru seria %s a eșuat."
+
+msgid "Location"
+msgstr "Locație"
+
+msgid "MTBF (Mean Time Between Failures)"
+msgstr "MTBF (timp mediu între defecțiuni)"
+
+msgid "MTTR (Mean Time To Repair)"
+msgstr "MTTR (timp mediu de reparație)"
+
+msgid "Manager (user)"
+msgstr "Manager (utilizator)"
+
+msgid "Manager email notifications"
+msgstr "Notificări e-mail manager"
+
+msgid "Manufacturer"
+msgstr "Producător"
+
+msgid "Messages"
+msgstr "Mesaje"
+
+msgid "Missing header row in CSV."
+msgstr "Lipsește rândul de antet din CSV."
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Name"
+msgstr "Nume"
+
+msgid "No"
+msgstr "Nu"
+
+msgid "No categories found."
+msgstr "Nu s-au găsit categorii."
+
+msgid "No data rows found in CSV (only the header row or empty lines)."
+msgstr "Nu s-au găsit rânduri de date în CSV (doar antetul sau linii goale)."
+
+msgid "No messages for the last import."
+msgstr "Niciun mesaj pentru ultimul import."
+
+msgid "No tickets linked to this equipment."
+msgstr "Niciun tichet asociat acestui echipament."
+
+msgid ""
+"On each computer asset, the Service card tab shows linked tickets, total "
+"repair cost, and the ratio to acquisition price. An alert is shown when the "
+"ratio reaches or exceeds this threshold."
+msgstr ""
+"Pe fiecare activ de tip computer, fila Fișă service afișează tichetele "
+"asociate, costul total de reparație și raportul față de prețul de achiziție."
+" Se afișează o alertă când raportul atinge sau depășește acest prag."
+
+msgid ""
+"On ticket creation, the serial number field is shown and mandatory only when"
+" the ticket category is one of the categories checked below."
+msgstr ""
+"La crearea tichetului, câmpul număr de serie este afișat și obligatoriu doar"
+" când categoria tichetului este una dintre categoriile bifate mai jos."
+
+msgid "Opened"
+msgstr "Deschis"
+
+msgid "Partner name"
+msgstr "Nume partener"
+
+msgid "Please choose a CSV file."
+msgstr "Vă rugăm să alegeți un fișier CSV."
+
+msgid "Position is mandatory."
+msgstr "Poziția este obligatorie."
+
+msgid "Position list is not installed. Disable and enable the plugin."
+msgstr ""
+"Lista de poziții nu este instalată. Dezactivați și reactivați pluginul."
+
+msgid "Problem - %1$s (%2$s)"
+msgstr "Problemă - %1$s (%2$s)"
+
+msgid "Product code"
+msgstr "Cod produs"
+
+msgid "Remove row"
+msgstr "Eliminați rândul"
+
+msgid "Repair cost summary"
+msgstr "Rezumat cost reparație"
+
+msgid ""
+"Repair costs exceed the configured replacement threshold. Consider replacing"
+" this equipment."
+msgstr ""
+"Costurile de reparație depășesc pragul configurat de înlocuire. Luați în "
+"considerare înlocuirea acestui echipament."
+
+msgid "Replacement threshold (%)"
+msgstr "Prag înlocuire (%)"
+
+msgid "Reserved for technician"
+msgstr "Rezervat pentru tehnician"
+
+msgid ""
+"SMTP is not configured in GLPI (Setup → Notifications → Email follow-ups). "
+"Manager notification emails are written to the log stub instead of being "
+"sent: %s"
+msgstr ""
+"SMTP nu este configurat în GLPI (Configurare → Notificări → Urmăriri "
+"e-mail). E-mailurile de notificare către manager sunt scrise în jurnal în "
+"loc să fie trimise: %s"
+
+msgid "Save categories"
+msgstr "Salvați categoriile"
+
+msgid "Save manager notifications"
+msgstr "Salvați notificările manager"
+
+msgid "Save mappings"
+msgstr "Salvați mapările"
+
+msgid "Save service card settings"
+msgstr "Salvați setările fișei service"
+
+msgid "Serial number"
+msgstr "Număr de serie"
+
+msgid ""
+"Serial number %s is duplicated in this file. Fix it and re-upload the CSV."
+msgstr ""
+"Numărul de serie %s este duplicat în acest fișier. Corectați și reîncărcați "
+"CSV-ul."
+
+msgid "Serial number categories saved."
+msgstr "Categoriile pentru număr de serie au fost salvate."
+
+msgid "Serial number is mandatory for this category."
+msgstr "Numărul de serie este obligatoriu pentru această categorie."
+
+msgid ""
+"Serial number validation is disabled until you select at least one category "
+"below."
+msgstr ""
+"Validarea numărului de serie este dezactivată până selectați cel puțin o "
+"categorie mai jos."
+
+msgid "Service card PDF generated and added to documents."
+msgstr "PDF-ul fișei service a fost generat și adăugat la documente."
+
+msgid ""
+"Service card PDF was created but could not be attached to documents. See "
+"plugin_auchanequipment.log."
+msgstr ""
+"PDF-ul fișei service a fost creat, dar nu a putut fi atașat la documente. "
+"Consultați plugin_auchanequipment.log."
+
+msgid ""
+"Service card export failed. See plugin_auchanequipment.log for details."
+msgstr ""
+"Exportul fișei service a eșuat. Consultați plugin_auchanequipment.log pentru"
+" detalii."
+
+msgid "Service card settings saved."
+msgstr "Setările fișei service au fost salvate."
+
+msgid "Skipped"
+msgstr "Ignorate"
+
+msgid ""
+"Solution type is mandatory when adding a solution or closing the ticket."
+msgstr "Tipul soluției este obligatoriu."
+
+msgid "Solved"
+msgstr "Rezolvat"
+
+msgid "Status"
+msgstr "Stare"
+
+msgid "Supplier"
+msgstr "Furnizor"
+
+msgid ""
+"The serial number (SN) does not exist in our database. If you are sure it is"
+" correct, please open a ticket to request adding the equipment to the "
+"database, using the category \"Add equipment to Solaris\". After the IT team"
+" confirms and adds the equipment to the database, you will be able to open a"
+" ticket for the defect encountered."
+msgstr ""
+"Numărul de serie (SN) nu există în baza noastră de date. Dacă sunteți sigur "
+"că este corect, vă rugăm să deschideți un tichet pentru solicitarea "
+"adăugării echipamentului în baza de date, folosind categoria „Adăugare "
+"echipament în Solaris”. După confirmarea și adăugarea echipamentului în baza"
+" de date de către echipa IT, veți putea deschide un tichet pentru defectul "
+"întâmpinat."
+
+msgid "Tickets linked to this computer"
+msgstr "Tichete asociate acestui computer"
+
+msgid "Title"
+msgstr "Titlu"
+
+msgid "Total cost"
+msgstr "Cost total"
+
+msgid "Total repair cost"
+msgstr "Cost total reparație"
+
+msgid "Travel cost"
+msgstr "Cost deplasare"
+
+msgid "Type"
+msgstr "Tip"
+
+msgid "Updated"
+msgstr "Actualizate"
+
+msgid "User"
+msgstr "Utilizator"
+
+msgid "Warranty"
+msgstr "Garanție"
+
+msgid "Warranty expiry"
+msgstr "Expirare garanție"
+
+msgid "Warranty expiry date"
+msgstr "Data expirării garanției"
+
+msgid "Warranty period (months)"
+msgstr "Perioada garanției (luni)"
+
+msgid "Warranty period is mandatory."
+msgstr "Perioada garanției este obligatorie."
+
+msgid ""
+"When a ticket is created with one of the categories below, an email is sent "
+"to the selected manager using GLPI SMTP and the address on their user "
+"profile."
+msgstr ""
+"Când se creează un tichet cu una dintre categoriile de mai jos, se trimite "
+"un e-mail managerului selectat folosind SMTP GLPI și adresa din profilul său"
+" de utilizator."
+
+msgid "Within the configured maintenance threshold."
+msgstr "În cadrul pragului de mentenanță configurat."
+
+msgid "Yes"
+msgstr "Da"
+
+msgid ""
+"You do not have permission to create %s assets; FAR CSV import is disabled."
+msgstr ""
+"Nu aveți permisiunea de a crea active %s; importul FAR CSV este dezactivat."
+
+msgid "add failed"
+msgstr "adăugare eșuată"
+
+msgid "e.g. Serial number"
+msgstr "ex. Număr de serie"
+
+msgid "failed to create location"
+msgstr "crearea locației a eșuat"
+
+msgid "failed to create position location"
+msgstr "crearea locației de poziție a eșuat"
+
+msgid "failed to create store location"
+msgstr "crearea locației magazinului a eșuat"
+
+msgid "invalid model class"
+msgstr "clasă model invalidă"
+
+msgid "min"
+msgstr "min"
+
+msgid "of acquisition price"
+msgstr "din prețul de achiziție"
+
+msgid "switch entity in GLPI before import if needed."
+msgstr "schimbați entitatea în GLPI înainte de import, dacă este necesar."
+
+msgid "threshold"
+msgstr "prag"
+
+msgid "Labour type"
+msgid_plural "Labour types"
+msgstr[0] "Tip servisare"
+msgstr[1] "Tipuri servisare"
+msgstr[2] "Tipuri servisare"
+
+msgid "Position"
+msgid_plural "Positions"
+msgstr[0] "Poziție"
+msgstr[1] "Poziții"
+msgstr[2] "Poziții"
+
+msgid "Service card"
+msgid_plural "Service cards"
+msgstr[0] "Fișă service"
+msgstr[1] "Fișe service"
+msgstr[2] "Fișe service"
+
+msgid "Solution type"
+msgid_plural "Solution types"
+msgstr[0] "Tip soluție"
+msgstr[1] "Tipuri soluție"
+msgstr[2] "Tipuri soluție"
+
+msgid "Warranty answer"
+msgid_plural "Warranty answers"
+msgstr[0] "Răspuns garanție"
+msgstr[1] "Răspunsuri garanție"
+msgstr[2] "Răspunsuri garanție"
+
+msgid "day"
+msgid_plural "days"
+msgstr[0] "zi"
+msgstr[1] "zile"
+msgstr[2] "zile"
+
+msgid "hour"
+msgid_plural "hours"
+msgstr[0] "oră"
+msgstr[1] "ore"
+msgstr[2] "ore"
+
+msgid "minute"
+msgid_plural "minutes"
+msgstr[0] "minut"
+msgstr[1] "minute"
+msgstr[2] "minute"

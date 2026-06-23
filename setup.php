@@ -69,11 +69,37 @@ function plugin_auchanequipment_load_dropdownseed(): bool
     return class_exists('PluginAuchanequipmentDropdownseed', false);
 }
 
+/**
+ * Load Romanian (and other) PHP translation catalogs after GLPI loads plugin MO files.
+ */
+function plugin_auchanequipment_load_translations(): void
+{
+    global $TRANSLATE;
+
+    $lang = (string) ($_SESSION['glpilanguage'] ?? 'en_GB');
+    if ($lang === '') {
+        $lang = 'en_GB';
+    }
+
+    if (isset($TRANSLATE) && !str_starts_with($lang, 'en')) {
+        $phpfile = __DIR__ . '/locales/' . $lang . '.php';
+        if (is_readable($phpfile)) {
+            $TRANSLATE->addTranslationFile('phparray', $phpfile, 'auchanequipment', $lang);
+        }
+    }
+
+    if (function_exists('plugin_auchanequipment_load_dropdownseed')
+        && plugin_auchanequipment_load_dropdownseed()) {
+        PluginAuchanequipmentDropdownseed::syncTranslatedLabels();
+    }
+}
+
 function plugin_init_auchanequipment(): void
 {
     global $PLUGIN_HOOKS, $DB;
 
     $PLUGIN_HOOKS['csrf_compliant']['auchanequipment'] = true;
+    $PLUGIN_HOOKS['post_init']['auchanequipment'] = 'plugin_auchanequipment_load_translations';
 
     if (!Session::getLoginUserID()) {
         return;

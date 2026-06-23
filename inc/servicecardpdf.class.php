@@ -285,7 +285,7 @@ class PluginAuchanequipmentServicecardpdf
             $solved = substr((string) ($ticket['solvedate'] ?? ''), 0, 10);
             $pdf->Cell(22, 6, $solved !== '' ? $solved : '-', 1, 0, 'C');
             $pdf->Cell(18, 6, number_format((float) ($ticket['total_cost'] ?? 0), 2, '.', ','), 1, 0, 'R');
-            $pdf->Cell(0, 6, !empty($ticket['covered_by_warranty']) ? __('Yes') : __('No'), 1, 1, 'C');
+            $pdf->Cell(0, 6, !empty($ticket['covered_by_warranty']) ? __('Yes', 'auchanequipment') : __('No', 'auchanequipment'), 1, 1, 'C');
             $y = $pdf->GetY();
         }
 

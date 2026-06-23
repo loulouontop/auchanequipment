@@ -17,10 +17,40 @@ class PluginAuchanequipmentDropdownseed
         self::seedTable(
             PluginAuchanequipmentWarrantyanswer::getTable(),
             [
-                ['name' => __('Yes'), 'comment' => '1'],
-                ['name' => __('No'), 'comment' => '0'],
+                ['name' => __('Yes', 'auchanequipment'), 'comment' => '1'],
+                ['name' => __('No', 'auchanequipment'), 'comment' => '0'],
             ]
         );
+
+        self::syncTranslatedLabels();
+    }
+
+    /**
+     * Keep seeded dropdown labels aligned with the active GLPI language.
+     */
+    public static function syncTranslatedLabels(): void
+    {
+        global $DB;
+
+        $maps = [
+            PluginAuchanequipmentLabourtype::getTable() => [
+                'internal' => __('Internal labour', 'auchanequipment'),
+                'external' => __('External labour', 'auchanequipment'),
+            ],
+            PluginAuchanequipmentWarrantyanswer::getTable() => [
+                '1' => __('Yes', 'auchanequipment'),
+                '0' => __('No', 'auchanequipment'),
+            ],
+        ];
+
+        foreach ($maps as $table => $labelsByCode) {
+            if (!$DB->tableExists($table)) {
+                continue;
+            }
+            foreach ($labelsByCode as $code => $label) {
+                $DB->update($table, ['name' => $label], ['comment' => $code]);
+            }
+        }
     }
 
     /**

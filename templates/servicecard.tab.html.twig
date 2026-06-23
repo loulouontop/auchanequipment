@@ -117,7 +117,7 @@
                                     <td>{% if t.date %}{{ t.date|slice(0, 10) }}{% endif %}</td>
                                     <td>{% if t.solvedate %}{{ t.solvedate|slice(0, 10) }}{% else %}-{% endif %}</td>
                                     <td class="text-end">{{ t.total_cost|number_format(2, '.', ',') }}</td>
-                                    <td>{{ t.covered_by_warranty ? __('Yes') : __('No') }}</td>
+                                    <td>{{ t.covered_by_warranty ? __('Yes', 'auchanequipment') : __('No', 'auchanequipment') }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
