@@ -12,24 +12,14 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         'auchan_position_id',
     ];
 
-    /** @var list<string> */
-    private const SUPPORTED_ITEMTYPES = [
-        'Computer',
-        'Monitor',
-        'Printer',
-        'Phone',
-        'NetworkEquipment',
-        'Peripheral',
-    ];
-
     public static function getSupportedItemtypes(): array
     {
-        return self::SUPPORTED_ITEMTYPES;
+        return PluginAuchanequipmentAssetregistry::getSupportedItemtypes();
     }
 
     public static function isSupportedItemtype(string $itemtype): bool
     {
-        return in_array($itemtype, self::SUPPORTED_ITEMTYPES, true);
+        return PluginAuchanequipmentAssetregistry::isSupportedItemtype($itemtype);
     }
 
     public static function getTable($classname = null): string
@@ -264,6 +254,11 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
             return;
         }
 
+        $resolvedType = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+        if ($resolvedType !== null) {
+            $itemtype = $resolvedType;
+        }
+
         $DB->delete(self::getTable(), [
             'itemtype' => $itemtype,
             'items_id' => $itemsId,
@@ -284,6 +279,11 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
         if ($itemsId <= 0 || !self::isSupportedItemtype($itemtype) || !$DB->tableExists(self::getTable())) {
             return [];
+        }
+
+        $resolvedType = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+        if ($resolvedType !== null) {
+            $itemtype = $resolvedType;
         }
 
         $iter = $DB->request([
@@ -314,6 +314,11 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
         if ($itemsId <= 0 || !self::isSupportedItemtype($itemtype) || !$DB->tableExists(self::getTable())) {
             return false;
+        }
+
+        $resolvedType = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+        if ($resolvedType !== null) {
+            $itemtype = $resolvedType;
         }
 
         $post = self::normalizePost($post);

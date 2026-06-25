@@ -170,7 +170,7 @@ function getComputerForm($trigger) {
         'form[name="asset_form"]',
         'form#main-form',
         '#main-form',
-        'form[data-glpi-itemtype="Computer"]',
+        'form[data-glpi-itemtype]',
     ];
     for (let i = 0; i < selectors.length; i += 1) {
         const $form = $(selectors[i]).first();

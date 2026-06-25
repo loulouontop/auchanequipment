@@ -19,6 +19,7 @@ function plugin_auchanequipment_bootstrap(): void
         return;
     }
     foreach ([
+        'assetregistry',
         'computerfield',
         'formui',
         'entityhelper',
@@ -94,12 +95,42 @@ function plugin_auchanequipment_load_translations(): void
     }
 }
 
+function plugin_auchanequipment_post_init(): void
+{
+    plugin_auchanequipment_load_translations();
+    plugin_auchanequipment_register_asset_hooks();
+}
+
+function plugin_auchanequipment_register_asset_hooks(): void
+{
+    global $PLUGIN_HOOKS;
+
+    if (!Session::getLoginUserID()) {
+        return;
+    }
+
+    plugin_auchanequipment_bootstrap();
+
+    foreach (PluginAuchanequipmentComputerfield::getSupportedItemtypes() as $assetType) {
+        if (isset($PLUGIN_HOOKS['item_add']['auchanequipment'][$assetType])) {
+            continue;
+        }
+
+        $PLUGIN_HOOKS['pre_item_add']['auchanequipment'][$assetType]    = ['PluginAuchanequipmentFormhook', 'preAssetAdd'];
+        $PLUGIN_HOOKS['pre_item_update']['auchanequipment'][$assetType] = ['PluginAuchanequipmentFormhook', 'preAssetUpdate'];
+        $PLUGIN_HOOKS['item_add']['auchanequipment'][$assetType]       = ['PluginAuchanequipmentFormhook', 'postAssetAdd'];
+        $PLUGIN_HOOKS['item_update']['auchanequipment'][$assetType]    = ['PluginAuchanequipmentFormhook', 'postAssetUpdate'];
+        $PLUGIN_HOOKS['item_delete']['auchanequipment'][$assetType]    = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
+        $PLUGIN_HOOKS['item_purge']['auchanequipment'][$assetType]     = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
+    }
+}
+
 function plugin_init_auchanequipment(): void
 {
     global $PLUGIN_HOOKS, $DB;
 
     $PLUGIN_HOOKS['csrf_compliant']['auchanequipment'] = true;
-    $PLUGIN_HOOKS['post_init']['auchanequipment'] = 'plugin_auchanequipment_load_translations';
+    $PLUGIN_HOOKS['post_init']['auchanequipment'] = 'plugin_auchanequipment_post_init';
 
     if (!Session::getLoginUserID()) {
         return;
@@ -127,22 +158,6 @@ function plugin_init_auchanequipment(): void
         PluginAuchanequipmentComputerfield::ensureSchema();
     }
 
-    $assetHookTypes = PluginAuchanequipmentComputerfield::getSupportedItemtypes();
-    $assetPreAdd    = [];
-    $assetPreUpdate = [];
-    $assetAdd       = [];
-    $assetUpdate    = [];
-    $assetDelete    = [];
-    $assetPurge     = [];
-    foreach ($assetHookTypes as $assetType) {
-        $assetPreAdd[$assetType]    = ['PluginAuchanequipmentFormhook', 'preAssetAdd'];
-        $assetPreUpdate[$assetType] = ['PluginAuchanequipmentFormhook', 'preAssetUpdate'];
-        $assetAdd[$assetType]       = ['PluginAuchanequipmentFormhook', 'postAssetAdd'];
-        $assetUpdate[$assetType]    = ['PluginAuchanequipmentFormhook', 'postAssetUpdate'];
-        $assetDelete[$assetType]    = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
-        $assetPurge[$assetType]     = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
-    }
-
     Plugin::registerClass('PluginAuchanequipmentPosition');
     Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');
     Plugin::registerClass('PluginAuchanequipmentServicecard', ['addtabon' => ['Computer']]);
@@ -158,36 +173,26 @@ function plugin_init_auchanequipment(): void
         'postItemForm',
     ];
 
-    $PLUGIN_HOOKS['pre_item_add']['auchanequipment'] = array_merge(
-        $assetPreAdd,
-        [
-            'Ticket'       => ['PluginAuchanequipmentFormhook', 'preTicketAdd'],
-            'ITILSolution' => ['PluginAuchanequipmentFormhook', 'preItilSolutionAdd'],
-        ]
-    );
-    $PLUGIN_HOOKS['pre_item_update']['auchanequipment'] = array_merge(
-        $assetPreUpdate,
-        ['Ticket' => ['PluginAuchanequipmentFormhook', 'preTicketUpdate']]
-    );
-    $PLUGIN_HOOKS['item_add']['auchanequipment'] = array_merge(
-        $assetAdd,
-        [
-            'Ticket'      => ['PluginAuchanequipmentFormhook', 'postTicketAdd'],
-            'Item_Ticket' => ['PluginAuchanequipmentFormhook', 'postItemTicketAdd'],
-        ]
-    );
-    $PLUGIN_HOOKS['item_update']['auchanequipment'] = array_merge(
-        $assetUpdate,
-        ['Ticket' => ['PluginAuchanequipmentFormhook', 'postTicketUpdate']]
-    );
-    $PLUGIN_HOOKS['item_delete']['auchanequipment'] = array_merge(
-        $assetDelete,
-        ['Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket']]
-    );
-    $PLUGIN_HOOKS['item_purge']['auchanequipment'] = array_merge(
-        $assetPurge,
-        ['Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket']]
-    );
+    $PLUGIN_HOOKS['pre_item_add']['auchanequipment'] = [
+        'Ticket'       => ['PluginAuchanequipmentFormhook', 'preTicketAdd'],
+        'ITILSolution' => ['PluginAuchanequipmentFormhook', 'preItilSolutionAdd'],
+    ];
+    $PLUGIN_HOOKS['pre_item_update']['auchanequipment'] = [
+        'Ticket' => ['PluginAuchanequipmentFormhook', 'preTicketUpdate'],
+    ];
+    $PLUGIN_HOOKS['item_add']['auchanequipment'] = [
+        'Ticket'      => ['PluginAuchanequipmentFormhook', 'postTicketAdd'],
+        'Item_Ticket' => ['PluginAuchanequipmentFormhook', 'postItemTicketAdd'],
+    ];
+    $PLUGIN_HOOKS['item_update']['auchanequipment'] = [
+        'Ticket' => ['PluginAuchanequipmentFormhook', 'postTicketUpdate'],
+    ];
+    $PLUGIN_HOOKS['item_delete']['auchanequipment'] = [
+        'Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket'],
+    ];
+    $PLUGIN_HOOKS['item_purge']['auchanequipment'] = [
+        'Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket'],
+    ];
 
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/ticket-sn.js';
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/custom-fields.js';

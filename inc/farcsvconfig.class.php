@@ -20,12 +20,6 @@ class PluginAuchanequipmentFarcsvconfig
 
 
 
-    /** @var array<string, array<string, mixed>>|null */
-
-    private static ?array $assetDefinitions = null;
-
-
-
     /**
 
      * @return array<string, array<string, mixed>>
@@ -36,191 +30,7 @@ class PluginAuchanequipmentFarcsvconfig
 
     {
 
-        if (self::$assetDefinitions !== null) {
-
-            return self::$assetDefinitions;
-
-        }
-
-
-
-        $commonFields = [
-
-            'name',
-
-            'states_id',
-
-            'locations_id',
-
-            'manufacturers_id',
-
-            'users_id_tech',
-
-            'groups_id_tech',
-
-            'contact_num',
-
-            'serial',
-
-            'contact',
-
-            'otherserial',
-
-            'users_id',
-
-            'groups_id',
-
-            'uuid',
-
-            'comment',
-
-        ];
-
-
-
-        self::$assetDefinitions = [
-
-            'Computer' => [
-
-                'itemtype'     => 'Computer',
-
-                'field_prefix' => 'computer',
-
-                'model_column' => 'computermodels_id',
-
-                'type_column'  => 'computertypes_id',
-
-                'model_class'  => 'ComputerModel',
-
-                'table'        => 'glpi_computers',
-
-                'fields'       => array_merge($commonFields, [
-
-                    'computertypes_id',
-
-                    'computermodels_id',
-
-                    'networks_id',
-
-                    'autoupdatesystems_id',
-
-                ]),
-
-                'extra_fields' => ['networks_id', 'autoupdatesystems_id'],
-
-            ],
-
-            'Monitor' => [
-
-                'itemtype'     => 'Monitor',
-
-                'field_prefix' => 'monitor',
-
-                'model_column' => 'monitormodels_id',
-
-                'type_column'  => 'monitortypes_id',
-
-                'model_class'  => 'MonitorModel',
-
-                'table'        => 'glpi_monitors',
-
-                'fields'       => array_merge($commonFields, ['monitortypes_id', 'monitormodels_id']),
-
-                'extra_fields' => [],
-
-            ],
-
-            'Printer' => [
-
-                'itemtype'     => 'Printer',
-
-                'field_prefix' => 'printer',
-
-                'model_column' => 'printermodels_id',
-
-                'type_column'  => 'printertypes_id',
-
-                'model_class'  => 'PrinterModel',
-
-                'table'        => 'glpi_printers',
-
-                'fields'       => array_merge($commonFields, ['printertypes_id', 'printermodels_id']),
-
-                'extra_fields' => [],
-
-            ],
-
-            'Phone' => [
-
-                'itemtype'     => 'Phone',
-
-                'field_prefix' => 'phone',
-
-                'model_column' => 'phonemodels_id',
-
-                'type_column'  => 'phonetypes_id',
-
-                'model_class'  => 'PhoneModel',
-
-                'table'        => 'glpi_phones',
-
-                'fields'       => array_merge($commonFields, ['phonetypes_id', 'phonemodels_id']),
-
-                'extra_fields' => [],
-
-            ],
-
-            'NetworkEquipment' => [
-
-                'itemtype'     => 'NetworkEquipment',
-
-                'field_prefix' => 'networkequipment',
-
-                'model_column' => 'networkequipmentmodels_id',
-
-                'type_column'  => 'networkequipmenttypes_id',
-
-                'model_class'  => 'NetworkEquipmentModel',
-
-                'table'        => 'glpi_networkequipments',
-
-                'fields'       => array_merge($commonFields, [
-
-                    'networkequipmenttypes_id',
-
-                    'networkequipmentmodels_id',
-
-                ]),
-
-                'extra_fields' => [],
-
-            ],
-
-            'Peripheral' => [
-
-                'itemtype'     => 'Peripheral',
-
-                'field_prefix' => 'peripheral',
-
-                'model_column' => 'peripheralmodels_id',
-
-                'type_column'  => 'peripheraltypes_id',
-
-                'model_class'  => 'PeripheralModel',
-
-                'table'        => 'glpi_peripherals',
-
-                'fields'       => array_merge($commonFields, ['peripheraltypes_id', 'peripheralmodels_id']),
-
-                'extra_fields' => [],
-
-            ],
-
-        ];
-
-
-
-        return self::$assetDefinitions;
+        return PluginAuchanequipmentAssetregistry::getAssetDefinitions();
 
     }
 
@@ -239,6 +49,14 @@ class PluginAuchanequipmentFarcsvconfig
         $choices = [];
 
         foreach (self::getAssetDefinitions() as $itemtype => $def) {
+
+            if (!empty($def['label'])) {
+
+                $choices[$itemtype] = (string) $def['label'];
+
+                continue;
+
+            }
 
             $class = (string) ($def['itemtype'] ?? $itemtype);
 
@@ -266,13 +84,9 @@ class PluginAuchanequipmentFarcsvconfig
 
     {
 
-        $itemtype = trim($itemtype);
+        $resolved = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
 
-        return isset(self::getAssetDefinitions()[$itemtype])
-
-            ? $itemtype
-
-            : self::DEFAULT_ASSET_TYPE;
+        return $resolved ?? self::DEFAULT_ASSET_TYPE;
 
     }
 
@@ -324,11 +138,17 @@ class PluginAuchanequipmentFarcsvconfig
 
     {
 
-        $itemtype = self::normalizeAssetType($itemtype);
+        $resolved = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+
+        if ($resolved === null) {
+
+            return null;
+
+        }
 
 
 
-        return self::getAssetDefinitions()[$itemtype] ?? null;
+        return self::getAssetDefinitions()[$resolved] ?? null;
 
     }
 
@@ -397,6 +217,14 @@ class PluginAuchanequipmentFarcsvconfig
         if ($class === '' || !class_exists($class)) {
 
             return false;
+
+        }
+
+
+
+        if (!empty($def['rightname'])) {
+
+            return Session::haveRight((string) $def['rightname'], CREATE);
 
         }
 
@@ -544,23 +372,29 @@ class PluginAuchanequipmentFarcsvconfig
 
         $typeColumn  = (string) ($def['type_column'] ?? '');
 
-        $typeLabelField = match ($typeColumn) {
+        $typeClass = (string) ($def['type_class'] ?? '');
 
-            'computertypes_id'           => _n('Type', 'Types', 1),
+        if ($typeClass === '' && $modelClass !== '') {
 
-            'monitortypes_id'            => _n('Type', 'Types', 1),
+            $typeClass = (string) preg_replace('/Model$/', 'Type', $modelClass);
 
-            'printertypes_id'            => _n('Type', 'Types', 1),
+        }
 
-            'phonetypes_id'              => _n('Type', 'Types', 1),
+        $typeLabelField = _n('Type', 'Types', 1);
 
-            'networkequipmenttypes_id'   => _n('Type', 'Types', 1),
+        if ($typeClass !== '' && class_exists($typeClass)) {
 
-            'peripheraltypes_id'         => _n('Type', 'Types', 1),
+            if (method_exists($typeClass, 'getFieldLabel')) {
 
-            default                      => _n('Type', 'Types', 1),
+                $typeLabelField = $typeClass::getFieldLabel();
 
-        };
+            } elseif (method_exists($typeClass, 'getTypeName')) {
+
+                $typeLabelField = $typeClass::getTypeName(1);
+
+            }
+
+        }
 
 
 
@@ -608,15 +442,23 @@ class PluginAuchanequipmentFarcsvconfig
 
 
 
-        if ($itemtype === 'Computer') {
+        foreach ((array) ($def['extra_fields'] ?? []) as $extraField) {
 
-            $labels['networks_id']          = class_exists('Network') ? Network::getTypeName(1) : __('Network');
+            if ($extraField === 'networks_id') {
 
-            $labels['autoupdatesystems_id']   = class_exists('AutoUpdateSystem')
+                $labels['networks_id'] = class_exists('Network') ? Network::getTypeName(1) : __('Network');
 
-                ? AutoUpdateSystem::getTypeName(1)
+            }
 
-                : __('Update Source');
+            if ($extraField === 'autoupdatesystems_id') {
+
+                $labels['autoupdatesystems_id'] = class_exists('AutoUpdateSystem')
+
+                    ? AutoUpdateSystem::getTypeName(1)
+
+                    : __('Update Source');
+
+            }
 
         }
 

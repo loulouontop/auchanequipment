@@ -274,7 +274,7 @@ class PluginAuchanequipmentFarCsvImport
             'users_id'      => 0,
             'states_id'     => 0,
         ];
-        if ($assetType === 'Computer') {
+        if (in_array('autoupdatesystems_id', (array) ($def['fields'] ?? []), true)) {
             $input['autoupdatesystems_id'] = 0;
         }
 
@@ -514,6 +514,20 @@ class PluginAuchanequipmentFarCsvImport
             'networks_id'                 => 'glpi_networks',
             'autoupdatesystems_id'        => 'glpi_autoupdatesystems',
         ];
+
+        if (!isset($tableMap[$column])) {
+            if (function_exists('getTableNameForForeignKeyField')) {
+                $table = getTableNameForForeignKeyField($column);
+            } elseif (function_exists('getTableForForeignKeyField')) {
+                $table = getTableForForeignKeyField($column);
+            } else {
+                $table = '';
+            }
+
+            if ($table !== '' && $table !== null) {
+                $tableMap[$column] = $table;
+            }
+        }
 
         if (!isset($tableMap[$column])) {
             return 0;
