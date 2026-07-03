@@ -61,7 +61,7 @@ class PluginAuchanequipmentCategorymanagernotify
             return;
         }
 
-        $computer = self::resolveComputerForTicket($ticket);
+        $computer = self::resolveAssetForTicket($ticket);
         $mail     = self::buildMailContent($ticket, $computer);
 
         if (!self::sendMail($email, $mail['subject'], $mail['body'], $user, $mail['body_html'] ?? null)) {
@@ -71,54 +71,61 @@ class PluginAuchanequipmentCategorymanagernotify
         self::markSent($ticketId, $managerId);
     }
 
-    private static function resolveComputerForTicket(Ticket $ticket): ?Computer
+    private static function resolveAssetForTicket(Ticket $ticket): ?CommonDBTM
     {
         $ticketId = (int) $ticket->getID();
-        $ids      = [];
+        $candidates = [];
 
-        global $DB;
-        if ($DB->tableExists(Item_Ticket::getTable())) {
-            foreach ($DB->request([
-                'SELECT' => ['items_id'],
-                'FROM'   => Item_Ticket::getTable(),
-                'WHERE'  => [
-                    'tickets_id' => $ticketId,
-                    'itemtype'   => Computer::getType(),
-                ],
-                'LIMIT'  => 1,
-            ]) as $row) {
-                $ids[] = (int) ($row['items_id'] ?? 0);
+        $linked = PluginAuchanequipmentTickethook::getLinkedAssetForTicket($ticketId);
+        if ($linked !== null) {
+            $candidates[] = $linked;
+        }
+
+        $assetsId = (int) ($_POST[PluginAuchanequipmentTickethook::ASSET_ID_FIELD_NAME]
+            ?? $_POST[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
+        $itemtype = trim((string) ($_POST[PluginAuchanequipmentTickethook::ASSET_ITEMTYPE_FIELD_NAME] ?? ''));
+        if ($assetsId > 0 && $itemtype !== '') {
+            $candidates[] = ['itemtype' => $itemtype, 'items_id' => $assetsId];
+        } elseif ($assetsId > 0 && is_array($ticket->input ?? null)) {
+            $assetsId = (int) ($ticket->input[PluginAuchanequipmentTickethook::ASSET_ID_FIELD_NAME]
+                ?? $ticket->input[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
+            $itemtype = trim((string) ($ticket->input[PluginAuchanequipmentTickethook::ASSET_ITEMTYPE_FIELD_NAME] ?? ''));
+            if ($assetsId > 0 && $itemtype !== '') {
+                $candidates[] = ['itemtype' => $itemtype, 'items_id' => $assetsId];
             }
-        }
-
-        $computersId = (int) ($_POST[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
-        if ($computersId <= 0 && is_array($ticket->input ?? null)) {
-            $computersId = (int) ($ticket->input[PluginAuchanequipmentTickethook::COMPUTER_ID_FIELD_NAME] ?? 0);
-        }
-        if ($computersId > 0) {
-            $ids[] = $computersId;
         }
 
         $sn = PluginAuchanequipmentTickethook::getSerialFromPost();
         if ($sn !== '') {
             $entityId = (int) ($ticket->fields['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
-            $found    = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
+            $found = PluginAuchanequipmentComputersn::findAssetBySerial($sn, $entityId);
             if ($found !== null) {
-                $ids[] = (int) $found->getID();
+                $candidates[] = [
+                    'itemtype' => $found::getType(),
+                    'items_id' => (int) $found->getID(),
+                ];
             }
         }
 
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
-        if ($ids === []) {
-            return null;
-        }
-
-        $computer = new Computer();
-        if ($computer->getFromDB($ids[0])) {
-            return $computer;
+        foreach ($candidates as $candidate) {
+            $asset = PluginAuchanequipmentTickethook::loadAsset(
+                (string) ($candidate['itemtype'] ?? ''),
+                (int) ($candidate['items_id'] ?? 0)
+            );
+            if ($asset !== null) {
+                return $asset;
+            }
         }
 
         return null;
+    }
+
+    /** @deprecated Use resolveAssetForTicket() */
+    private static function resolveComputerForTicket(Ticket $ticket): ?Computer
+    {
+        $asset = self::resolveAssetForTicket($ticket);
+
+        return $asset instanceof Computer ? $asset : null;
     }
 
     private static function ensureMailTemplateLoaded(): void
@@ -136,7 +143,7 @@ class PluginAuchanequipmentCategorymanagernotify
     /**
      * @return array{subject: string, body: string, body_html: string}
      */
-    private static function buildMailContent(Ticket $ticket, ?Computer $computer): array
+    private static function buildMailContent(Ticket $ticket, ?CommonDBTM $asset): array
     {
         self::ensureMailTemplateLoaded();
 
@@ -146,9 +153,9 @@ class PluginAuchanequipmentCategorymanagernotify
         $serial        = '';
         $location      = '';
 
-        if ($computer !== null) {
-            $payload = PluginAuchanequipmentComputersn::buildAutofillPayload($computer);
-            $equipmentType = (string) ($payload['type'] ?? '');
+        if ($asset !== null) {
+            $payload = PluginAuchanequipmentComputersn::buildAutofillPayload($asset);
+            $equipmentType = (string) ($payload['asset_type'] ?? $payload['type'] ?? '');
             if ($equipmentType === '') {
                 $equipmentType = (string) ($payload['model'] ?? '');
             }

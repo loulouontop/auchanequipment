@@ -25,6 +25,10 @@
                     <table class="table table-sm table-striped mb-0 auchanequipment-servicecard__kv">
                         <tbody>
                             <tr>
+                                <th>{{ __('Asset type', 'auchanequipment') }}</th>
+                                <td>{{ eq.asset_type|default('') }}</td>
+                            </tr>
+                            <tr>
                                 <th>{{ __('Serial number', 'auchanequipment') }}</th>
                                 <td>{{ eq.serial }}</td>
                             </tr>
@@ -74,7 +78,7 @@
                         </div>
                     </div>
                     <p class="mb-1 small text-muted">
-                        {{ __('Tickets linked to this computer', 'auchanequipment') }}: <strong>{{ card.ticket_count }}</strong>
+                        {{ __('Tickets linked to this asset', 'auchanequipment') }}: <strong>{{ card.ticket_count }}</strong>
                     </p>
                     <dl class="row mb-0 small auchanequipment-servicecard__metrics">
                         <dt class="col-sm-5">{{ __('MTBF (Mean Time Between Failures)', 'auchanequipment') }}</dt>

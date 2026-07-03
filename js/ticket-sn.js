@@ -142,7 +142,7 @@
 
         $form.find("input.auchan-sn-sync").remove();
 
-        ["auchan_sn", "auchan_computers_id"].forEach(function (name) {
+        ["auchan_sn", "auchan_assets_id", "auchan_asset_itemtype", "auchan_computers_id"].forEach(function (name) {
 
             const $el = window.jQuery('[name="' + name + '"]', block);
 

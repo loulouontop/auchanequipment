@@ -123,6 +123,10 @@ function plugin_auchanequipment_register_asset_hooks(): void
         $PLUGIN_HOOKS['item_delete']['auchanequipment'][$assetType]    = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
         $PLUGIN_HOOKS['item_purge']['auchanequipment'][$assetType]     = ['PluginAuchanequipmentComputerfield', 'deleteForItem'];
     }
+
+    Plugin::registerClass('PluginAuchanequipmentServicecard', [
+        'addtabon' => PluginAuchanequipmentComputerfield::getSupportedItemtypes(),
+    ]);
 }
 
 function plugin_init_auchanequipment(): void
@@ -160,7 +164,6 @@ function plugin_init_auchanequipment(): void
 
     Plugin::registerClass('PluginAuchanequipmentPosition');
     Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');
-    Plugin::registerClass('PluginAuchanequipmentServicecard', ['addtabon' => ['Computer']]);
     Plugin::registerClass('PluginAuchanequipmentLabourtype');
     Plugin::registerClass('PluginAuchanequipmentWarrantyanswer');
 

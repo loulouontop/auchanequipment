@@ -37,11 +37,11 @@ class PluginAuchanequipmentServicecardpdf
     /**
      * @return string Path to temporary PDF file in GLPI_TMP_DIR (basename = final document filename)
      */
-    public static function buildToTempFile(int $computersId, string $basename): string
+    public static function buildToTempFile(string $itemtype, int $itemsId, string $basename): string
     {
-        $card = PluginAuchanequipmentServicecard::buildForComputer($computersId);
+        $card = PluginAuchanequipmentServicecard::buildForAsset($itemtype, $itemsId);
         if ($card === null) {
-            throw new RuntimeException('Computer not found.');
+            throw new RuntimeException('Asset not found.');
         }
 
         $basename = self::sanitizeUploadBasename($basename);
@@ -58,10 +58,16 @@ class PluginAuchanequipmentServicecardpdf
         }
 
         PluginAuchanequipmentPluginlog::info(
-            sprintf('Service card PDF built for computer #%d: %s', $computersId, basename($out))
+            sprintf('Service card PDF built for asset %s #%d: %s', $itemtype, $itemsId, basename($out))
         );
 
         return $out;
+    }
+
+    /** @deprecated Use buildToTempFile($itemtype, $itemsId, $basename) */
+    public static function buildToTempFileForComputer(int $computersId, string $basename): string
+    {
+        return self::buildToTempFile('Computer', $computersId, $basename);
     }
 
     /**

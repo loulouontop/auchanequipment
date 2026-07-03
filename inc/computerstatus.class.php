@@ -38,6 +38,14 @@ class PluginAuchanequipmentComputerstatus
 
 
 
+    public static function stashAssetIdForTicket(string $itemtype, int $itemsId): void
+    {
+        if ($itemsId > 0 && PluginAuchanequipmentAssetregistry::isSupportedItemtype($itemtype)) {
+            self::stashAssetIds($itemtype, [$itemsId]);
+        }
+    }
+
+    /** @deprecated Use stashAssetIdForTicket() */
     public static function stashComputerIdForTicket(int $computersId): void
 
     {
@@ -704,10 +712,6 @@ class PluginAuchanequipmentComputerstatus
 
 
 
-        $supported = PluginAuchanequipmentComputerfield::getSupportedItemtypes();
-
-
-
         foreach ($DB->request([
 
             'SELECT' => ['itemtype', 'items_id'],
@@ -726,7 +730,7 @@ class PluginAuchanequipmentComputerstatus
 
             $itemsId = (int) ($row['items_id'] ?? 0);
 
-            if ($itemsId <= 0 || !in_array($itemtype, $supported, true)) {
+            if ($itemsId <= 0 || !PluginAuchanequipmentAssetregistry::isSupportedItemtype($itemtype)) {
 
                 continue;
 

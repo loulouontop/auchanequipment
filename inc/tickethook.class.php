@@ -12,13 +12,12 @@ class PluginAuchanequipmentTickethook
 
 {
 
-    public const SN_FIELD_NAME          = 'auchan_sn';
+    public const SN_FIELD_NAME              = 'auchan_sn';
+    public const COMPUTER_ID_FIELD_NAME     = 'auchan_computers_id';
+    public const ASSET_ID_FIELD_NAME        = 'auchan_assets_id';
+    public const ASSET_ITEMTYPE_FIELD_NAME  = 'auchan_asset_itemtype';
 
-    public const COMPUTER_ID_FIELD_NAME = 'auchan_computers_id';
-
-
-
-    private const SESSION_VALIDATED_COMPUTER = 'plugin_auchanequipment_validated_computer_id';
+    private const SESSION_VALIDATED_ASSET = 'plugin_auchanequipment_validated_asset';
 
 
 
@@ -68,23 +67,31 @@ class PluginAuchanequipmentTickethook
 
 
 
-        $linkedComputerId = self::getLinkedComputerIdForTicket($ticketId);
+        $linkedAsset = self::getLinkedAssetForTicket($ticketId);
 
         $existingSn = (string) ($_REQUEST[self::SN_FIELD_NAME] ?? '');
 
-        if ($existingSn === '' && $linkedComputerId > 0) {
+        if ($existingSn === '' && $linkedAsset !== null) {
 
-            $computer = new Computer();
+            $asset = self::loadAsset((string) $linkedAsset['itemtype'], (int) $linkedAsset['items_id']);
 
-            if ($computer->getFromDB($linkedComputerId)) {
+            if ($asset !== null) {
 
-                $existingSn = (string) ($computer->fields['serial'] ?? '');
+                $existingSn = (string) ($asset->fields['serial'] ?? '');
 
             }
 
         }
 
-        $existingComputerId = (int) ($_REQUEST[self::COMPUTER_ID_FIELD_NAME] ?? $linkedComputerId);
+        $existingAssetId = (int) ($_REQUEST[self::ASSET_ID_FIELD_NAME]
+
+            ?? $_REQUEST[self::COMPUTER_ID_FIELD_NAME]
+
+            ?? ($linkedAsset['items_id'] ?? 0));
+
+        $existingItemtype = (string) ($_REQUEST[self::ASSET_ITEMTYPE_FIELD_NAME]
+
+            ?? ($linkedAsset['itemtype'] ?? ''));
 
         $hidden             = $isMonitored ? '' : 'style="display:none;"';
 
@@ -114,9 +121,17 @@ class PluginAuchanequipmentTickethook
 
                 . 'autocomplete="off" value="' . htmlescape($existingSn) . '">';
 
+            echo '<input type="hidden" name="' . self::ASSET_ID_FIELD_NAME . '" id="auchan_assets_id" value="'
+
+                . (int) $existingAssetId . '">';
+
             echo '<input type="hidden" name="' . self::COMPUTER_ID_FIELD_NAME . '" id="auchan_computers_id" value="'
 
-                . (int) $existingComputerId . '">';
+                . (int) $existingAssetId . '">';
+
+            echo '<input type="hidden" name="' . self::ASSET_ITEMTYPE_FIELD_NAME . '" id="auchan_asset_itemtype" value="'
+
+                . htmlescape($existingItemtype) . '">';
 
         } else {
 
@@ -220,77 +235,67 @@ class PluginAuchanequipmentTickethook
 
 
 
-        $computersId = (int) ($post[self::COMPUTER_ID_FIELD_NAME] ?? 0);
+        $assetItemtype = trim((string) ($post[self::ASSET_ITEMTYPE_FIELD_NAME] ?? ''));
+
+        $assetsId = (int) ($post[self::ASSET_ID_FIELD_NAME] ?? $post[self::COMPUTER_ID_FIELD_NAME] ?? 0);
 
         $entityId = (int) ($post['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
 
 
 
-        if ($computersId <= 0) {
+        $asset = null;
 
-            $computer = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
+        if ($assetsId > 0 && $assetItemtype !== '') {
 
-            if ($computer === null) {
+            $asset = self::loadAsset($assetItemtype, $assetsId);
 
-                Session::addMessageAfterRedirect(
+        }
 
-                    PluginAuchanequipmentComputersn::getNotFoundMessage(),
+        if ($asset === null) {
 
-                    false,
-
-                    ERROR
-
-                );
-
-                $ticket->input = false;
-
-
-
-                return false;
-
-            }
-
-            $computersId = (int) $computer->getID();
-
-        } else {
-
-            $computer = new Computer();
-
-            if (!$computer->getFromDB($computersId)) {
-
-                $computer = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
-
-            }
-
-            if ($computer === null) {
-
-                Session::addMessageAfterRedirect(
-
-                    PluginAuchanequipmentComputersn::getNotFoundMessage(),
-
-                    false,
-
-                    ERROR
-
-                );
-
-                $ticket->input = false;
-
-
-
-                return false;
-
-            }
-
-            $computersId = (int) $computer->getID();
+            $asset = PluginAuchanequipmentComputersn::findAssetBySerial($sn, $entityId);
 
         }
 
 
 
-        $_SESSION[self::SESSION_VALIDATED_COMPUTER] = $computersId;
+        if ($asset === null) {
 
-        PluginAuchanequipmentComputerstatus::stashComputerIdForTicket($computersId);
+            Session::addMessageAfterRedirect(
+
+                PluginAuchanequipmentComputersn::getNotFoundMessage(),
+
+                false,
+
+                ERROR
+
+            );
+
+            $ticket->input = false;
+
+
+
+            return false;
+
+        }
+
+
+
+        $assetItemtype = $asset::getType();
+
+        $assetsId = (int) $asset->getID();
+
+
+
+        $_SESSION[self::SESSION_VALIDATED_ASSET] = [
+
+            'itemtype' => $assetItemtype,
+
+            'items_id' => $assetsId,
+
+        ];
+
+        PluginAuchanequipmentComputerstatus::stashAssetIdForTicket($assetItemtype, $assetsId);
 
         return $input;
 
@@ -312,19 +317,37 @@ class PluginAuchanequipmentTickethook
 
 
 
-        $computersId = (int) ($_POST[self::COMPUTER_ID_FIELD_NAME] ?? ($ticket->input[self::COMPUTER_ID_FIELD_NAME] ?? 0));
+        $assetItemtype = trim((string) ($_POST[self::ASSET_ITEMTYPE_FIELD_NAME]
 
-        if ($computersId <= 0) {
+            ?? ($ticket->input[self::ASSET_ITEMTYPE_FIELD_NAME] ?? '')));
 
-            $computersId = (int) ($_SESSION[self::SESSION_VALIDATED_COMPUTER] ?? 0);
+        $assetsId = (int) ($_POST[self::ASSET_ID_FIELD_NAME]
+
+            ?? $_POST[self::COMPUTER_ID_FIELD_NAME]
+
+            ?? ($ticket->input[self::ASSET_ID_FIELD_NAME] ?? $ticket->input[self::COMPUTER_ID_FIELD_NAME] ?? 0));
+
+
+
+        if ($assetsId <= 0 || $assetItemtype === '') {
+
+            $validated = $_SESSION[self::SESSION_VALIDATED_ASSET] ?? null;
+
+            if (is_array($validated)) {
+
+                $assetItemtype = (string) ($validated['itemtype'] ?? '');
+
+                $assetsId = (int) ($validated['items_id'] ?? 0);
+
+            }
 
         }
 
-        unset($_SESSION[self::SESSION_VALIDATED_COMPUTER]);
+        unset($_SESSION[self::SESSION_VALIDATED_ASSET]);
 
 
 
-        if ($computersId <= 0) {
+        if ($assetsId <= 0 || $assetItemtype === '') {
 
             $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
 
@@ -340,11 +363,13 @@ class PluginAuchanequipmentTickethook
 
                 $entityId = (int) ($ticket->fields['entities_id'] ?? ($_SESSION['glpiactive_entity'] ?? 0));
 
-                $computer = PluginAuchanequipmentComputersn::findComputerBySerial($sn, $entityId);
+                $asset = PluginAuchanequipmentComputersn::findAssetBySerial($sn, $entityId);
 
-                if ($computer !== null) {
+                if ($asset !== null) {
 
-                    $computersId = (int) $computer->getID();
+                    $assetItemtype = $asset::getType();
+
+                    $assetsId = (int) $asset->getID();
 
                 }
 
@@ -354,7 +379,7 @@ class PluginAuchanequipmentTickethook
 
 
 
-        if ($computersId <= 0) {
+        if ($assetsId <= 0 || $assetItemtype === '') {
 
             return;
 
@@ -362,68 +387,111 @@ class PluginAuchanequipmentTickethook
 
 
 
-        self::linkComputerToTicket($ticketId, $computersId);
+        self::linkAssetToTicket($ticketId, $assetItemtype, $assetsId);
 
 
 
-        $computer = new Computer();
+        $asset = self::loadAsset($assetItemtype, $assetsId);
 
-        if ($computer->getFromDB($computersId)) {
+        if ($asset !== null) {
 
-            self::addComputerFollowup($ticket, $computer);
+            self::addAssetFollowup($ticket, $asset);
 
         }
 
 
 
-        PluginAuchanequipmentComputerstatus::deferStatusUpdate($ticketId, $computersId);
+        PluginAuchanequipmentComputerstatus::deferStatusUpdate($ticketId, $assetsId, $assetItemtype);
 
     }
 
 
 
-    public static function getLinkedComputerIdForTicket(int $ticketId): int
-
+    /**
+     * @return array{itemtype: string, items_id: int}|null
+     */
+    public static function getLinkedAssetForTicket(int $ticketId): ?array
     {
-
         global $DB;
 
-
-
         if ($ticketId <= 0 || !$DB->tableExists(Item_Ticket::getTable())) {
-
-            return 0;
-
+            return null;
         }
-
-
 
         foreach ($DB->request([
-
-            'SELECT' => ['items_id'],
-
+            'SELECT' => ['itemtype', 'items_id'],
             'FROM'   => Item_Ticket::getTable(),
-
             'WHERE'  => [
-
                 'tickets_id' => $ticketId,
-
-                'itemtype'   => Computer::getType(),
-
             ],
-
-            'LIMIT'  => 1,
-
+            'ORDER'  => ['id ASC'],
         ]) as $row) {
+            $itemtype = (string) ($row['itemtype'] ?? '');
+            $itemsId  = (int) ($row['items_id'] ?? 0);
+            if ($itemsId <= 0 || !PluginAuchanequipmentAssetregistry::isSupportedItemtype($itemtype)) {
+                continue;
+            }
 
-            return (int) ($row['items_id'] ?? 0);
+            $resolved = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+            if ($resolved === null) {
+                continue;
+            }
 
+            return [
+                'itemtype' => $resolved,
+                'items_id' => $itemsId,
+            ];
         }
 
+        return null;
+    }
 
+    /** @deprecated Use getLinkedAssetForTicket() */
+    public static function getLinkedComputerIdForTicket(int $ticketId): int
+    {
+        $linked = self::getLinkedAssetForTicket($ticketId);
+        if ($linked === null) {
+            return 0;
+        }
+
+        $class = (string) ($linked['itemtype'] ?? '');
+        if ($class === Computer::getType() || self::shortClassName($class) === 'Computer') {
+            return (int) ($linked['items_id'] ?? 0);
+        }
 
         return 0;
+    }
 
+    public static function loadAsset(string $itemtype, int $itemsId): ?CommonDBTM
+    {
+        if ($itemsId <= 0) {
+            return null;
+        }
+
+        $resolved = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+        if ($resolved === null) {
+            return null;
+        }
+
+        $def = PluginAuchanequipmentFarcsvconfig::getAssetDefinition($resolved);
+        $class = (string) ($def['itemtype'] ?? $resolved);
+        if ($class === '' || !class_exists($class)) {
+            return null;
+        }
+
+        $asset = new $class();
+        if (!$asset->getFromDB($itemsId)) {
+            return null;
+        }
+
+        return $asset;
+    }
+
+    private static function shortClassName(string $class): string
+    {
+        $pos = strrpos($class, '\\');
+
+        return $pos === false ? $class : substr($class, $pos + 1);
     }
 
 
@@ -454,25 +522,33 @@ class PluginAuchanequipmentTickethook
 
 
 
-    private static function linkComputerToTicket(int $ticketId, int $computersId): void
+    private static function linkAssetToTicket(int $ticketId, string $itemtype, int $itemsId): void
     {
-        if ($ticketId <= 0 || $computersId <= 0) {
+        if ($ticketId <= 0 || $itemsId <= 0 || !PluginAuchanequipmentAssetregistry::isSupportedItemtype($itemtype)) {
             return;
         }
+
+        $resolved = PluginAuchanequipmentAssetregistry::resolveItemtype($itemtype);
+        if ($resolved === null) {
+            return;
+        }
+
+        $def = PluginAuchanequipmentFarcsvconfig::getAssetDefinition($resolved);
+        $hookItemtype = (string) ($def['itemtype'] ?? $resolved);
 
         $itemTicket = new Item_Ticket();
         if ($itemTicket->getFromDBByCrit([
             'tickets_id' => $ticketId,
-            'itemtype'   => Computer::getType(),
-            'items_id'   => $computersId,
+            'itemtype'   => $hookItemtype,
+            'items_id'   => $itemsId,
         ])) {
             return;
         }
 
         $input = [
             'tickets_id' => $ticketId,
-            'itemtype'   => Computer::getType(),
-            'items_id'   => $computersId,
+            'itemtype'   => $hookItemtype,
+            'items_id'   => $itemsId,
         ];
 
         if ($itemTicket->can(-1, CREATE, $input)) {
@@ -487,8 +563,9 @@ class PluginAuchanequipmentTickethook
             Toolbox::logInFile(
                 'php-errors',
                 sprintf(
-                    'auchanequipment: could not link computer #%d to ticket #%d (no Item_Ticket right).',
-                    $computersId,
+                    'auchanequipment: could not link asset %s #%d to ticket #%d (no Item_Ticket right).',
+                    $hookItemtype,
+                    $itemsId,
                     $ticketId
                 )
             );
@@ -500,13 +577,19 @@ class PluginAuchanequipmentTickethook
 
         $ticket = new Ticket();
         if ($ticket->getFromDB($ticketId)) {
-            PluginAuchanequipmentComputerstatus::applyForLinkedAsset($ticket, Computer::getType(), $computersId);
+            PluginAuchanequipmentComputerstatus::applyForLinkedAsset($ticket, $hookItemtype, $itemsId);
         }
+    }
+
+    /** @deprecated Use linkAssetToTicket() */
+    private static function linkComputerToTicket(int $ticketId, int $computersId): void
+    {
+        self::linkAssetToTicket($ticketId, Computer::getType(), $computersId);
     }
 
 
 
-    private static function addComputerFollowup(Ticket $ticket, Computer $computer): void
+    private static function addAssetFollowup(Ticket $ticket, CommonDBTM $asset): void
 
     {
 
@@ -520,7 +603,7 @@ class PluginAuchanequipmentTickethook
 
 
 
-        $payload = PluginAuchanequipmentComputersn::buildAutofillPayload($computer);
+        $payload = PluginAuchanequipmentComputersn::buildAutofillPayload($asset);
 
         $content = PluginAuchanequipmentComputersn::formatAssetSummaryForTicket($payload);
 
