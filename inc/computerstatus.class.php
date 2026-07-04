@@ -28,6 +28,12 @@ class PluginAuchanequipmentComputerstatus
 
 
 
+    /** @var array<int, true> */
+
+    private static array $visibilitySyncedStateIds = [];
+
+
+
     /** @var array<int, array<string, array{itemtype: string, items_id: int}>> */
 
     private static array $deferredUpdates = [];
@@ -530,6 +536,8 @@ class PluginAuchanequipmentComputerstatus
 
         if ($stateId > 0) {
 
+            self::ensureStateVisibility($stateId);
+
             return $stateId;
 
         }
@@ -537,6 +545,286 @@ class PluginAuchanequipmentComputerstatus
 
 
         return self::createState($stateName);
+
+    }
+
+
+
+    /**
+
+     * Ensure plugin-managed states are visible for all supported asset types.
+
+     */
+
+    public static function syncManagedStateVisibilities(): void
+
+    {
+
+        foreach ([self::STATE_ON_TICKET_OPEN, self::STATE_ON_TICKET_CLOSE] as $stateName) {
+
+            $stateId = self::resolveStateId($stateName);
+
+            if ($stateId > 0) {
+
+                self::ensureStateVisibility($stateId, true);
+
+            }
+
+        }
+
+    }
+
+
+
+    private static function ensureStateVisibility(int $stateId, bool $force = false): void
+
+    {
+
+        if ($stateId <= 0) {
+
+            return;
+
+        }
+
+        if (!$force && isset(self::$visibilitySyncedStateIds[$stateId])) {
+
+            return;
+
+        }
+
+        self::$visibilitySyncedStateIds[$stateId] = true;
+
+
+
+        foreach (self::collectVisibilityItemtypes() as $itemtype) {
+
+            self::setStateVisibleForItemtype($stateId, $itemtype);
+
+        }
+
+    }
+
+
+
+    /** @return list<string> */
+
+    private static function collectVisibilityItemtypes(): array
+
+    {
+
+        $itemtypes = [];
+
+
+
+        foreach (PluginAuchanequipmentAssetregistry::getAssetDefinitions() as $registryKey => $definition) {
+
+            if (is_string($registryKey) && $registryKey !== '') {
+
+                $itemtypes[$registryKey] = true;
+
+            }
+
+            $class = (string) ($definition['itemtype'] ?? '');
+
+            if ($class !== '') {
+
+                $itemtypes[$class] = true;
+
+                if (class_exists($class)) {
+
+                    try {
+
+                        $itemtypes[$class::getType()] = true;
+
+                    } catch (Throwable) {
+
+                        // Ignore invalid custom asset classes during early bootstrap.
+
+                    }
+
+                }
+
+            }
+
+        }
+
+
+
+        global $CFG_GLPI;
+
+        foreach ($CFG_GLPI['state_types'] ?? [] as $itemtype) {
+
+            if (is_string($itemtype) && $itemtype !== '') {
+
+                $itemtypes[$itemtype] = true;
+
+            }
+
+        }
+
+
+
+        if (class_exists(\Glpi\Asset\AssetDefinitionManager::class)) {
+
+            try {
+
+                $manager = \Glpi\Asset\AssetDefinitionManager::getInstance();
+
+                if ($manager->getDefinitions() === []) {
+
+                    $manager->bootDefinitions();
+
+                }
+
+                foreach ($manager->getDefinitions(true) as $definition) {
+
+                    if (!$definition instanceof \Glpi\Asset\AssetDefinition) {
+
+                        continue;
+
+                    }
+
+                    $itemtypes[$definition->getAssetClassName()] = true;
+
+                    $instance = $definition->getCustomObjectClassInstance();
+
+                    $itemtypes[$instance::getType()] = true;
+
+                }
+
+            } catch (Throwable) {
+
+                // Custom assets may not be booted yet during early init.
+
+            }
+
+        }
+
+
+
+        return array_keys($itemtypes);
+
+    }
+
+
+
+    private static function setStateVisibleForItemtype(int $stateId, string $visibleItemtype): void
+
+    {
+
+        $visibleItemtype = trim($visibleItemtype);
+
+        if ($visibleItemtype === '') {
+
+            return;
+
+        }
+
+
+
+        global $DB;
+
+
+
+        $table = class_exists(DropdownVisibility::class)
+
+            ? DropdownVisibility::getTable()
+
+            : 'glpi_dropdownvisibilities';
+
+        if (!$DB->tableExists($table)) {
+
+            return;
+
+        }
+
+
+
+        $criteria = [
+
+            'itemtype'         => State::class,
+
+            'items_id'         => $stateId,
+
+            'visible_itemtype' => $visibleItemtype,
+
+        ];
+
+
+
+        $existing = $DB->request([
+
+            'SELECT' => ['id', 'is_visible'],
+
+            'FROM'   => $table,
+
+            'WHERE'  => $criteria,
+
+            'LIMIT'  => 1,
+
+        ])->current();
+
+
+
+        if ($existing) {
+
+            if ((int) ($existing['is_visible'] ?? 0) === 1) {
+
+                return;
+
+            }
+
+            if (class_exists(DropdownVisibility::class)) {
+
+                $visibility = new DropdownVisibility();
+
+                $visibility->update([
+
+                    'id'         => (int) $existing['id'],
+
+                    'is_visible' => 1,
+
+                ]);
+
+                return;
+
+            }
+
+            $DB->update($table, ['is_visible' => 1], ['id' => (int) $existing['id']]);
+
+            return;
+
+        }
+
+
+
+        $input = [
+
+            'itemtype'         => State::class,
+
+            'items_id'         => $stateId,
+
+            'visible_itemtype' => $visibleItemtype,
+
+            'is_visible'       => 1,
+
+        ];
+
+
+
+        if (class_exists(DropdownVisibility::class)) {
+
+            $visibility = new DropdownVisibility();
+
+            $visibility->add($input);
+
+            return;
+
+        }
+
+
+
+        $DB->insert($table, $input);
 
     }
 
@@ -578,6 +866,8 @@ class PluginAuchanequipmentComputerstatus
 
                 self::$stateIdCache[$key] = $newId;
 
+                self::ensureStateVisibility($newId, true);
+
 
 
                 return $newId;
@@ -613,6 +903,8 @@ class PluginAuchanequipmentComputerstatus
         if ($newId > 0) {
 
             self::$stateIdCache[$key] = $newId;
+
+            self::ensureStateVisibility($newId, true);
 
 
 
