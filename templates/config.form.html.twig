@@ -178,8 +178,8 @@
                             <div class="sn-list-filters">
                                 <select id="sn_cat_filter" class="form-select">
                                     <option value="all">{{ __('Show all', 'auchanequipment') }}</option>
-                                    <option value="enabled">{{ __('Show only enabled', 'auchanequipment') }}</option>
-                                    <option value="disabled">{{ __('Show only disabled', 'auchanequipment') }}</option>
+                                    <option value="checked">{{ __('Show only checked', 'auchanequipment') }}</option>
+                                    <option value="unchecked">{{ __('Show only unchecked', 'auchanequipment') }}</option>
                                 </select>
                                 <div class="sn-search">
                                     <input type="search"
@@ -240,12 +240,12 @@
         }
 
         function matchesFilter(row) {
-            const enabled = row.dataset.active === '1';
+            const checked = row.dataset.active === '1';
             switch (filter.value) {
-                case 'enabled':
-                    return enabled;
-                case 'disabled':
-                    return !enabled;
+                case 'checked':
+                    return checked;
+                case 'unchecked':
+                    return !checked;
                 default:
                     return true;
             }
