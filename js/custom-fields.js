@@ -242,8 +242,8 @@ function linkAuchanTicketFieldsToItilForm() {
     });
 }
 
-function getAuchanTicketFieldValue($el) {
-    const $el = window.jQuery($el);
+function getAuchanTicketFieldValue(el) {
+    const $el = window.jQuery(el);
     if (!$el.length) {
         return '';
     }

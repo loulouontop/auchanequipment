@@ -233,7 +233,17 @@ class PluginAuchanequipmentTickethook
 
         }
 
-
+        // Keep SN fields on ticket input so Form destinations / post hooks can read them.
+        $input[self::SN_FIELD_NAME] = $sn;
+        if (!empty($post[self::ASSET_ID_FIELD_NAME])) {
+            $input[self::ASSET_ID_FIELD_NAME] = (int) $post[self::ASSET_ID_FIELD_NAME];
+        }
+        if (!empty($post[self::COMPUTER_ID_FIELD_NAME])) {
+            $input[self::COMPUTER_ID_FIELD_NAME] = (int) $post[self::COMPUTER_ID_FIELD_NAME];
+        }
+        if (!empty($post[self::ASSET_ITEMTYPE_FIELD_NAME])) {
+            $input[self::ASSET_ITEMTYPE_FIELD_NAME] = (string) $post[self::ASSET_ITEMTYPE_FIELD_NAME];
+        }
 
         $assetItemtype = trim((string) ($post[self::ASSET_ITEMTYPE_FIELD_NAME] ?? ''));
 
@@ -285,6 +295,9 @@ class PluginAuchanequipmentTickethook
 
         $assetsId = (int) $asset->getID();
 
+        $input[self::ASSET_ITEMTYPE_FIELD_NAME] = $assetItemtype;
+        $input[self::ASSET_ID_FIELD_NAME] = $assetsId;
+        $input[self::COMPUTER_ID_FIELD_NAME] = $assetsId;
 
 
         $_SESSION[self::SESSION_VALIDATED_ASSET] = [

@@ -52,6 +52,41 @@
             max-height: 22rem;
             overflow: auto;
         }
+        .auchanequipment-config .sn-list-filters {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .auchanequipment-config .sn-list-filters .form-select {
+            width: auto;
+        }
+        .auchanequipment-config .sn-search {
+            position: relative;
+        }
+        .auchanequipment-config .sn-search input {
+            min-width: 240px;
+            padding-right: 2rem;
+        }
+        .auchanequipment-config .sn-search .ti-search {
+            position: absolute;
+            right: 0.65rem;
+            top: 50%;
+            color: #94a3b8;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+        @media (max-width: 768px) {
+            .auchanequipment-config .sn-list-filters {
+                align-items: stretch;
+                flex-direction: column;
+            }
+            .auchanequipment-config .sn-list-filters .form-select,
+            .auchanequipment-config .sn-search input {
+                width: 100%;
+            }
+        }
         .auchanequipment-config .manager-mapping-row .form-select {
             min-width: 0;
         }
@@ -136,14 +171,35 @@
                     <div class="col-12">
                         <p class="small text-muted mb-2">
                             {{ __('On ticket creation, the serial number field is shown and mandatory only when the ticket category is one of the categories checked below.', 'auchanequipment') }}
+                            {{ ' ' }}
+                            {{ __('The same rule applies on GLPI Forms (self-service): the serial number field appears when a monitored category is selected.', 'auchanequipment') }}
                         </p>
+                        {% if all_categories is not empty %}
+                            <div class="sn-list-filters">
+                                <select id="sn_cat_filter" class="form-select">
+                                    <option value="all">{{ __('Show all', 'auchanequipment') }}</option>
+                                    <option value="enabled">{{ __('Show only enabled', 'auchanequipment') }}</option>
+                                    <option value="disabled">{{ __('Show only disabled', 'auchanequipment') }}</option>
+                                </select>
+                                <div class="sn-search">
+                                    <input type="search"
+                                           id="sn_cat_search"
+                                           class="form-control"
+                                           placeholder="{{ __('Search for category', 'auchanequipment') }}"
+                                           autocomplete="off">
+                                    <i class="ti ti-search" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                        {% endif %}
                         <div class="border rounded p-3 auchanequipment-config__category-list">
                             {% if all_categories is empty %}
                                 <p class="mb-0 text-muted">{{ __('No categories found.', 'auchanequipment') }}</p>
                             {% else %}
                                 {% for cat_id, label in all_categories %}
-                                    <div class="form-check">
-                                        <input class="form-check-input"
+                                    <div class="form-check sn-cat-filter-row"
+                                         data-search="{{ label|lower }}"
+                                         data-active="{{ cat_id in monitored_ids ? '1' : '0' }}">
+                                        <input class="form-check-input sn-cat-toggle"
                                                type="checkbox"
                                                name="sn_categories[]"
                                                id="sn_cat_{{ cat_id }}"
@@ -153,6 +209,9 @@
                                         <label class="form-check-label" for="sn_cat_{{ cat_id }}">{{ label }}</label>
                                     </div>
                                 {% endfor %}
+                                <p id="sn_cat_no_results" class="mb-0 text-muted" hidden>
+                                    {{ __('No categories match your search.', 'auchanequipment') }}
+                                </p>
                             {% endif %}
                         </div>
                     </div>
@@ -169,6 +228,61 @@
             </div>
         {% endif %}
     </form>
+
+    <script>
+    (function () {
+        const search = document.getElementById('sn_cat_search');
+        const filter = document.getElementById('sn_cat_filter');
+        const noResults = document.getElementById('sn_cat_no_results');
+        const rows = Array.from(document.querySelectorAll('.sn-cat-filter-row'));
+        if (!search || !filter || rows.length === 0) {
+            return;
+        }
+
+        function matchesFilter(row) {
+            const enabled = row.dataset.active === '1';
+            switch (filter.value) {
+                case 'enabled':
+                    return enabled;
+                case 'disabled':
+                    return !enabled;
+                default:
+                    return true;
+            }
+        }
+
+        function applyFilters() {
+            const query = search.value.trim().toLowerCase();
+            let visibleCount = 0;
+            rows.forEach(function (row) {
+                const text = row.dataset.search || '';
+                const matchesSearch = query === '' || text.includes(query);
+                const visible = matchesSearch && matchesFilter(row);
+                row.hidden = !visible;
+                if (visible) {
+                    visibleCount++;
+                }
+            });
+            if (noResults) {
+                noResults.hidden = visibleCount !== 0;
+            }
+        }
+
+        rows.forEach(function (row) {
+            const toggle = row.querySelector('.sn-cat-toggle');
+            if (toggle) {
+                toggle.addEventListener('change', function () {
+                    row.dataset.active = toggle.checked ? '1' : '0';
+                    applyFilters();
+                });
+            }
+        });
+
+        search.addEventListener('input', applyFilters);
+        filter.addEventListener('change', applyFilters);
+        applyFilters();
+    })();
+    </script>
 
     <form method="post" action="{{ manager_action_url }}" id="category-managers-form">
         <div class="card shadow-sm mb-3 border-0 rounded auchanequipment-config__section-card">

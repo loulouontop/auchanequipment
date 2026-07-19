@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.2');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.5');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -31,6 +31,7 @@ function plugin_auchanequipment_bootstrap(): void
         'dropdownseed',
         'ticketintervention',
         'formhook',
+        'formsn',
         'sncategory',
         'computersn',
         'tickethook',
@@ -200,7 +201,10 @@ function plugin_init_auchanequipment(): void
         'Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket'],
     ];
 
+    // GLPI 11 serves plugin assets from the plugin `public/` directory.
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/ticket-sn.js';
+    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn-config.php';
+    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn.js';
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/custom-fields.js';
     $PLUGIN_HOOKS['add_css']['auchanequipment'][] = 'css/custom-fields.css';
     $PLUGIN_HOOKS['add_css']['auchanequipment'][] = 'css/helpdesk-sn.css';
