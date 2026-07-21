@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.5');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.7');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -202,6 +202,7 @@ function plugin_init_auchanequipment(): void
     ];
 
     // GLPI 11 serves plugin assets from the plugin `public/` directory.
+    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/sn-success-ui.js';
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/ticket-sn.js';
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn-config.php';
     $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn.js';

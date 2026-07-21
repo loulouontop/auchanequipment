@@ -10,7 +10,6 @@
     var STATE = {
         cfg: null,
         loading: null,
-        validating: false,
         observer: null,
         refreshTimer: null,
         refreshing: false,
@@ -151,13 +150,69 @@
         return d.innerHTML;
     }
 
+    function snFieldHtml(lbl) {
+        return (
+            '<label class="form-label fw-bold" for="auchan_sn">' +
+            escapeHtml(lbl.serial || "Serial number") +
+            ' <span class="required">*</span></label>' +
+            '<div class="input-group auchan-sn-input-group">' +
+            '<input type="text" class="form-control" id="auchan_sn" name="auchan_sn" autocomplete="off" value="">' +
+            '<button type="button" class="btn btn-outline-secondary" id="auchan_sn_check_btn">' +
+            escapeHtml(lbl.check || "Check") +
+            "</button>" +
+            "</div>" +
+            '<input type="hidden" name="auchan_assets_id" id="auchan_assets_id" value="">' +
+            '<input type="hidden" name="auchan_computers_id" id="auchan_computers_id" value="">' +
+            '<input type="hidden" name="auchan_asset_itemtype" id="auchan_asset_itemtype" value="">' +
+            '<div id="auchan_sn_feedback" class="mt-2" style="display:none;"></div>'
+        );
+    }
+
+    function ensureCheckControls(block) {
+        if (!block || block.querySelector("#auchan_sn_check_btn")) {
+            return block;
+        }
+        var input = block.querySelector("#auchan_sn");
+        if (!input || input.readOnly || input.disabled) {
+            return block;
+        }
+        var lbl = labels();
+        var value = input.value || "";
+        var assets = block.querySelector("#auchan_assets_id");
+        var computers = block.querySelector("#auchan_computers_id");
+        var itemtype = block.querySelector("#auchan_asset_itemtype");
+        var keep = {
+            assets: assets ? assets.value : "",
+            computers: computers ? computers.value : "",
+            itemtype: itemtype ? itemtype.value : "",
+        };
+        block.innerHTML = snFieldHtml(lbl);
+        var newInput = block.querySelector("#auchan_sn");
+        if (newInput) {
+            newInput.value = value;
+        }
+        var a = block.querySelector("#auchan_assets_id");
+        var c = block.querySelector("#auchan_computers_id");
+        var t = block.querySelector("#auchan_asset_itemtype");
+        if (a) {
+            a.value = keep.assets;
+        }
+        if (c) {
+            c.value = keep.computers;
+        }
+        if (t) {
+            t.value = keep.itemtype;
+        }
+        return block;
+    }
+
     function ensureSnBlock(form) {
         var existing = document.getElementById("auchan_sn_block");
         if (existing) {
             if (form && !form.contains(existing)) {
                 form.appendChild(existing);
             }
-            return existing;
+            return ensureCheckControls(existing);
         }
 
         var lbl = labels();
@@ -166,15 +221,7 @@
         block.className = "auchan-form-sn mb-3";
         block.setAttribute("data-auchan-form-sn", "1");
         block.style.display = "none";
-        block.innerHTML =
-            '<label class="form-label fw-bold" for="auchan_sn">' +
-            escapeHtml(lbl.serial || "Serial number") +
-            ' <span class="required">*</span></label>' +
-            '<input type="text" class="form-control" id="auchan_sn" name="auchan_sn" autocomplete="off" value="">' +
-            '<input type="hidden" name="auchan_assets_id" id="auchan_assets_id" value="">' +
-            '<input type="hidden" name="auchan_computers_id" id="auchan_computers_id" value="">' +
-            '<input type="hidden" name="auchan_asset_itemtype" id="auchan_asset_itemtype" value="">' +
-            '<div id="auchan_sn_feedback" class="mt-2" style="display:none;"></div>';
+        block.innerHTML = snFieldHtml(lbl);
 
         var categorySelects = findCategorySelects(form);
         var insertAfter = null;
@@ -216,13 +263,10 @@
             "</div>";
     }
 
-    function toastError(message) {
-        if (typeof window.glpi_toast_error === "function") {
-            window.glpi_toast_error(message);
-            return;
+    function showAssetSuccess(asset) {
+        if (window.AuchanSnSuccess && typeof window.AuchanSnSuccess.render === "function") {
+            window.AuchanSnSuccess.render(asset, labels(), "auchan_sn_feedback");
         }
-        showFeedback(message, true);
-        window.alert(message);
     }
 
     function toggleSnBlock(form, visible) {
@@ -233,12 +277,8 @@
             input.required = !!visible;
             if (!visible) {
                 input.value = "";
-                ["auchan_assets_id", "auchan_computers_id", "auchan_asset_itemtype"].forEach(function (id) {
-                    var el = document.getElementById(id);
-                    if (el) {
-                        el.value = "";
-                    }
-                });
+                input.classList.remove("is-invalid");
+                clearAssetPayload();
                 showFeedback("", false);
             }
         }
@@ -249,6 +289,15 @@
             return;
         }
         toggleSnBlock(form, snRequired(form));
+    }
+
+    function clearAssetPayload() {
+        ["auchan_assets_id", "auchan_computers_id", "auchan_asset_itemtype"].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) {
+                el.value = "";
+            }
+        });
     }
 
     function applyAssetPayload(payload) {
@@ -297,7 +346,6 @@
             headers["X-Glpi-Csrf-Token"] = csrf;
         }
 
-        // GET avoids CSRF blocks on some GLPI 11 setups; token still sent when available.
         return fetch(url, {
             method: "GET",
             headers: headers,
@@ -312,38 +360,97 @@
         });
     }
 
-    function validateSnForSubmit(form) {
-        if (!snRequired(form)) {
-            return Promise.resolve({ ok: true });
-        }
-
+    function runManualCheck() {
         var input = document.getElementById("auchan_sn");
-        var sn = input ? String(input.value || "").trim() : "";
+        var btn = document.getElementById("auchan_sn_check_btn");
         var lbl = labels();
+        var sn = input ? String(input.value || "").trim() : "";
 
         if (sn === "") {
-            return Promise.resolve({
-                ok: false,
-                message: lbl.mandatory || "Serial number is mandatory for this category.",
-            });
+            clearAssetPayload();
+            showFeedback(lbl.mandatory || "Serial number is mandatory for this category.", true);
+            if (input) {
+                input.classList.add("is-invalid");
+                input.focus();
+            }
+            return;
         }
 
-        return checkSerialAjax(sn).then(function (data) {
-            if (data && data.ok) {
-                applyAssetPayload(data.asset || data.computer || {});
-                showFeedback("", false);
-                return { ok: true };
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add("btn-loading");
+        }
+
+        checkSerialAjax(sn)
+            .then(function (data) {
+                if (data && data.ok) {
+                    applyAssetPayload(data.asset || data.computer || {});
+                    if (input) {
+                        input.classList.remove("is-invalid");
+                    }
+                    showAssetSuccess(data.asset || data.computer || {});
+                    return;
+                }
+                clearAssetPayload();
+                if (input) {
+                    input.classList.add("is-invalid");
+                }
+                showFeedback(
+                    (data && data.message) || lbl.notFound || "Serial number not found.",
+                    true
+                );
+            })
+            .catch(function (err) {
+                clearAssetPayload();
+                if (input) {
+                    input.classList.add("is-invalid");
+                }
+                var msg = lbl.notFound || "Serial number not found.";
+                if (err && String(err.message || "").indexOf("checkserial_http_") === 0) {
+                    msg = "Serial number check failed (server " + String(err.message).replace("checkserial_http_", "") + "). Please retry.";
+                }
+                showFeedback(msg, true);
+            })
+            .then(function () {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove("btn-loading");
+                }
+            });
+    }
+
+    function bindCheckButton() {
+        if (document.body.dataset.auchanFormSnCheckBound === "1") {
+            return;
+        }
+        document.body.dataset.auchanFormSnCheckBound = "1";
+
+        document.addEventListener(
+            "click",
+            function (event) {
+                if (!formEl()) {
+                    return;
+                }
+                var btn = event.target && event.target.closest
+                    ? event.target.closest("#auchan_sn_check_btn")
+                    : null;
+                if (!btn) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                runManualCheck();
+            },
+            true
+        );
+
+        document.addEventListener("input", function (event) {
+            if (!formEl() || !event.target || event.target.id !== "auchan_sn") {
+                return;
             }
-            return {
-                ok: false,
-                message: (data && data.message) || lbl.notFound || "Serial number not found.",
-            };
-        }).catch(function (err) {
-            var msg = lbl.notFound || "Serial number not found.";
-            if (err && String(err.message || "").indexOf("checkserial_http_") === 0) {
-                msg = "Serial number check failed (server " + String(err.message).replace("checkserial_http_", "") + "). Please retry.";
-            }
-            return { ok: false, message: msg };
+            event.target.classList.remove("is-invalid");
+            clearAssetPayload();
+            showFeedback("", false);
         });
     }
 
@@ -364,65 +471,6 @@
             }
         });
         return selects.length;
-    }
-
-    function bindSubmitGuard(form) {
-        if (form.dataset.auchanSnSubmitBound === "1") {
-            return;
-        }
-        form.dataset.auchanSnSubmitBound = "1";
-
-        document.addEventListener(
-            "click",
-            function (event) {
-                var btn = event.target && event.target.closest
-                    ? event.target.closest('[data-glpi-form-renderer-action="submit"]')
-                    : null;
-                if (!btn || !form.contains(btn)) {
-                    return;
-                }
-                if (!snRequired(form)) {
-                    return;
-                }
-                if (btn.dataset.auchanSnValidated === "1") {
-                    delete btn.dataset.auchanSnValidated;
-                    return;
-                }
-                if (STATE.validating) {
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    return;
-                }
-
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                STATE.validating = true;
-                btn.classList.add("btn-loading");
-
-                validateSnForSubmit(form).then(function (result) {
-                    STATE.validating = false;
-                    btn.classList.remove("btn-loading");
-                    if (!result.ok) {
-                        showFeedback(result.message, true);
-                        toastError(result.message);
-                        var input = document.getElementById("auchan_sn");
-                        if (input) {
-                            input.classList.add("is-invalid");
-                            input.focus();
-                        }
-                        return;
-                    }
-                    var inputOk = document.getElementById("auchan_sn");
-                    if (inputOk) {
-                        inputOk.classList.remove("is-invalid");
-                    }
-                    showFeedback("", false);
-                    btn.dataset.auchanSnValidated = "1";
-                    btn.click();
-                });
-            },
-            true
-        );
     }
 
     function loadConfig(formsId) {
@@ -480,7 +528,7 @@
             }
             ensureSnBlock(form);
             bindCategoryWatchers(form);
-            bindSubmitGuard(form);
+            bindCheckButton();
             syncVisibility(form);
         }).finally(function () {
             STATE.refreshing = false;

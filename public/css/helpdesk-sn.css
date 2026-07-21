@@ -1,4 +1,5 @@
-#auchan_sn_block .form-control {
+#auchan_sn_block .auchan-sn-input-group,
+.auchan-form-sn .auchan-sn-input-group {
     max-width: 32rem;
 }
 
@@ -11,12 +12,41 @@
     max-width: 32rem;
 }
 
-.auchan-form-sn .form-control.is-invalid {
+.auchan-form-sn .form-control.is-invalid,
+#auchan_sn_block .form-control.is-invalid {
     border-color: var(--tblr-danger, #d63939);
 }
 
 #auchan_sn_feedback .alert {
     font-size: 0.95rem;
+}
+
+#auchan_sn_feedback {
+    max-width: 40rem;
+}
+
+.auchan-sn-success__title {
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.auchan-sn-success__grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.2rem 1.25rem;
+    font-size: 0.95rem;
+}
+
+.auchan-sn-success__row {
+    display: contents;
+}
+
+.auchan-sn-success__label {
+    color: var(--tblr-secondary, #667382);
+}
+
+.auchan-sn-success__value {
+    font-weight: 500;
 }
 
 .auchan-ticket-separator hr {

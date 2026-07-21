@@ -117,9 +117,21 @@ class PluginAuchanequipmentTickethook
 
         if ($caneditSn) {
 
+            $checkLabel = __('Check', 'auchanequipment');
+
+            echo '<div class="input-group auchan-sn-input-group">';
+
             echo '<input type="text" class="form-control" id="auchan_sn" name="' . self::SN_FIELD_NAME . '" '
 
                 . 'autocomplete="off" value="' . htmlescape($existingSn) . '">';
+
+            echo '<button type="button" class="btn btn-outline-secondary" id="auchan_sn_check_btn">'
+
+                . htmlescape($checkLabel) . '</button>';
+
+            echo '</div>';
+
+            echo '<div id="auchan_sn_feedback" class="mt-2" style="display:none;"></div>';
 
             echo '<input type="hidden" name="' . self::ASSET_ID_FIELD_NAME . '" id="auchan_assets_id" value="'
 
@@ -147,6 +159,14 @@ class PluginAuchanequipmentTickethook
 
 
 
+        global $CFG_GLPI;
+
+        $root = rtrim((string) ($CFG_GLPI['root_doc'] ?? ''), '/');
+
+        $pluginRoot = $root . '/plugins/auchanequipment';
+
+
+
         echo Html::scriptBlock(
 
             'window.AUCHAN_TICKET_SN = ' . json_encode([
@@ -154,6 +174,28 @@ class PluginAuchanequipmentTickethook
                 'monitoredIds' => $monitoredIds,
 
                 'readOnly'     => !$caneditSn,
+
+                'checkUrl'     => $pluginRoot . '/sncheck.php',
+
+                'labels'       => [
+
+                    'check'               => __('Check', 'auchanequipment'),
+
+                    'mandatory'           => __('Serial number is mandatory for this category.', 'auchanequipment'),
+
+                    'notFound'            => PluginAuchanequipmentComputersn::getNotFoundMessage(),
+
+                    'equipmentIdentified' => __('Equipment identified', 'auchanequipment'),
+
+                    'labelType'           => __('Type', 'auchanequipment'),
+
+                    'labelName'           => __('Name', 'auchanequipment'),
+
+                    'labelModel'          => __('Model', 'auchanequipment'),
+
+                    'labelLocation'       => __('Location', 'auchanequipment'),
+
+                ],
 
             ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';'
 

@@ -35,9 +35,15 @@ class PluginAuchanequipmentFormsn
             'checkUrl'     => $pluginRoot . '/sncheck.php',
             'configUrl'    => $pluginRoot . '/ajax/snconfig.php',
             'labels'       => [
-                'serial'    => __('Serial number', 'auchanequipment'),
-                'mandatory' => __('Serial number is mandatory for this category.', 'auchanequipment'),
-                'notFound'  => PluginAuchanequipmentComputersn::getNotFoundMessage(),
+                'serial'              => __('Serial number', 'auchanequipment'),
+                'check'               => __('Check', 'auchanequipment'),
+                'mandatory'           => __('Serial number is mandatory for this category.', 'auchanequipment'),
+                'notFound'            => PluginAuchanequipmentComputersn::getNotFoundMessage(),
+                'equipmentIdentified' => __('Equipment identified', 'auchanequipment'),
+                'labelType'           => __('Type', 'auchanequipment'),
+                'labelName'           => __('Name', 'auchanequipment'),
+                'labelModel'          => __('Model', 'auchanequipment'),
+                'labelLocation'       => __('Location', 'auchanequipment'),
             ],
         ];
     }
