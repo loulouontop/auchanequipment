@@ -3,6 +3,17 @@
  # Scoped under .auchanequipment-config; container-fluid is output by config.form.php.
  #}
 <div class="auchanequipment-config mx-auto mb-4 pt-1" style="max-width: 980px;">
+    {% if missing_public_assets is defined and missing_public_assets|length > 0 %}
+        <div class="alert alert-danger mb-3">
+            <strong>{{ __('Plugin public assets are missing on the server.', 'auchanequipment') }}</strong>
+            <p class="mb-2">{{ __('Forms and serial-number checks need the plugin public/ folder. Upload the full plugin package (including public/js and public/css) to the GLPI server, then hard-refresh the browser.', 'auchanequipment') }}</p>
+            <ul class="mb-0">
+                {% for file in missing_public_assets %}
+                    <li><code>{{ file }}</code></li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
     <style>
         .auchanequipment-config .auchanequipment-config__section-card {
             overflow: visible;

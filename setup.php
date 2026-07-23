@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.7');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.8');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -43,6 +43,7 @@ function plugin_auchanequipment_bootstrap(): void
         'categorymanagernotify',
         'pluginconfig',
         'pluginlog',
+        'publicassets',
         'servicecard',
         'servicecardpdf',
         'servicecarddocument',
@@ -252,7 +253,36 @@ function plugin_auchanequipment_check_prerequisites(): bool
 
 function plugin_auchanequipment_check_config(bool $verbose = false): bool
 {
-    return true;
+    if (!class_exists('PluginAuchanequipmentPublicassets', false)) {
+        $path = __DIR__ . '/inc/publicassets.class.php';
+        if (is_readable($path)) {
+            require_once $path;
+        }
+    }
+
+    if (!class_exists('PluginAuchanequipmentPublicassets', false)) {
+        return true;
+    }
+
+    $missing = PluginAuchanequipmentPublicassets::getMissingFiles();
+    if ($missing === []) {
+        return true;
+    }
+
+    if ($verbose) {
+        echo '<div class="alert alert-danger">';
+        echo '<strong>' . htmlescape(__('Plugin public assets are missing on the server.', 'auchanequipment')) . '</strong><br>';
+        echo htmlescape(
+            __('Copy the entire plugin public/ folder to the server. GLPI 11 serves JS/CSS from plugins/auchanequipment/public/.', 'auchanequipment')
+        );
+        echo '<ul class="mb-0 mt-2">';
+        foreach ($missing as $file) {
+            echo '<li><code>' . htmlescape($file) . '</code></li>';
+        }
+        echo '</ul></div>';
+    }
+
+    return false;
 }
 
 if (is_readable(__DIR__ . '/hook.php')) {
