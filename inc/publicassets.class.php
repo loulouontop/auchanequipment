@@ -14,13 +14,13 @@ class PluginAuchanequipmentPublicassets
     public static function getRegisteredAssets(): array
     {
         return [
-            ['type' => 'js',  'hook' => 'js/sn-success-ui.js',   'disk' => 'public/js/sn-success-ui.js',   'legacy' => 'js/sn-success-ui.js'],
-            ['type' => 'js',  'hook' => 'js/ticket-sn.js',       'disk' => 'public/js/ticket-sn.js',       'legacy' => 'js/ticket-sn.js'],
-            ['type' => 'js',  'hook' => 'js/form-sn-config.php', 'disk' => 'public/js/form-sn-config.php', 'legacy' => null],
-            ['type' => 'js',  'hook' => 'js/form-sn.js',         'disk' => 'public/js/form-sn.js',         'legacy' => 'js/form-sn.js'],
-            ['type' => 'js',  'hook' => 'js/custom-fields.js',   'disk' => 'public/js/custom-fields.js',   'legacy' => 'js/custom-fields.js'],
-            ['type' => 'css', 'hook' => 'css/custom-fields.css', 'disk' => 'public/css/custom-fields.css', 'legacy' => 'css/custom-fields.css'],
-            ['type' => 'css', 'hook' => 'css/helpdesk-sn.css',   'disk' => 'public/css/helpdesk-sn.css',   'legacy' => 'css/helpdesk-sn.css'],
+            ['type' => 'js',  'hook' => 'js/sn-success-ui.php',   'disk' => 'public/js/sn-success-ui.js',   'wrapper' => 'public/js/sn-success-ui.php',   'legacy' => 'js/sn-success-ui.js'],
+            ['type' => 'js',  'hook' => 'js/ticket-sn.php',       'disk' => 'public/js/ticket-sn.js',       'wrapper' => 'public/js/ticket-sn.php',       'legacy' => 'js/ticket-sn.js'],
+            ['type' => 'js',  'hook' => 'js/form-sn-config.php',  'disk' => 'public/js/form-sn-config.php', 'wrapper' => 'public/js/form-sn-config.php',  'legacy' => null],
+            ['type' => 'js',  'hook' => 'js/form-sn.php',         'disk' => 'public/js/form-sn.js',         'wrapper' => 'public/js/form-sn.php',         'legacy' => 'js/form-sn.js'],
+            ['type' => 'js',  'hook' => 'js/custom-fields.php',   'disk' => 'public/js/custom-fields.js',   'wrapper' => 'public/js/custom-fields.php',   'legacy' => 'js/custom-fields.js'],
+            ['type' => 'css', 'hook' => 'css/custom-fields.php',  'disk' => 'public/css/custom-fields.css', 'wrapper' => 'public/css/custom-fields.php',  'legacy' => 'css/custom-fields.css'],
+            ['type' => 'css', 'hook' => 'css/helpdesk-sn.php',    'disk' => 'public/css/helpdesk-sn.css',   'wrapper' => 'public/css/helpdesk-sn.php',    'legacy' => 'css/helpdesk-sn.css'],
         ];
     }
 
@@ -29,8 +29,17 @@ class PluginAuchanequipmentPublicassets
      */
     public static function getRequiredRelativePaths(): array
     {
-        $paths = array_column(self::getRegisteredAssets(), 'disk');
+        $paths = [];
+        foreach (self::getRegisteredAssets() as $asset) {
+            $paths[] = $asset['disk'];
+            if (!empty($asset['wrapper'])) {
+                $paths[] = $asset['wrapper'];
+            }
+        }
         $paths[] = 'public/sncheck.php';
+        $paths[] = 'public/css/servicecard.php';
+        $paths[] = 'public/css/servicecard.css';
+        $paths[] = 'inc/publicserve.class.php';
 
         return array_values(array_unique($paths));
     }
@@ -162,9 +171,11 @@ class PluginAuchanequipmentPublicassets
             $row = [
                 'type'           => $asset['type'],
                 'hook_path'      => $asset['hook'],
-                'public_disk'    => $asset['disk'],
+                'source_disk'    => $asset['disk'],
+                'wrapper_disk'   => $asset['wrapper'] ?? null,
                 'legacy_disk'    => $asset['legacy'],
                 'public_exists'  => is_readable($publicAbs),
+                'wrapper_exists' => !empty($asset['wrapper']) && is_readable($root . '/' . $asset['wrapper']),
                 'legacy_exists'  => $legacyAbs !== null && is_readable($legacyAbs),
                 'public_size'    => is_readable($publicAbs) ? (int) filesize($publicAbs) : 0,
                 'public_mtime'   => is_readable($publicAbs) ? (int) filemtime($publicAbs) : 0,
@@ -211,15 +222,15 @@ class PluginAuchanequipmentPublicassets
 
     public static function guessLikelyCause(): string
     {
-        if (self::isDeploymentOk()) {
-            return 'public_files_present_but_http_404';
+        if (!self::isDeploymentOk()) {
+            if (self::getMisplacedLegacyFiles() !== []) {
+                return 'files_in_legacy_js_css_not_in_public';
+            }
+
+            return 'public_files_missing';
         }
 
-        if (self::getMisplacedLegacyFiles() !== []) {
-            return 'files_in_legacy_js_css_not_in_public';
-        }
-
-        return 'public_files_missing';
+        return 'deployment_ok';
     }
 
     /**

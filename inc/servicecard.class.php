@@ -140,7 +140,9 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
 
 
 
-        echo Html::css(Plugin::getWebDir('auchanequipment') . '/css/servicecard.css');
+        global $CFG_GLPI;
+
+        echo Html::css($CFG_GLPI['root_doc'] . '/plugins/auchanequipment/css/servicecard.php');
 
 
 

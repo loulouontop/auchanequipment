@@ -38,13 +38,25 @@ if ($copied !== []) {
 }
 
 $causes = [
+    'deployment_ok'                     => __('Files are deployed. Asset URLs should load through PHP wrappers (*.php). All HTTP columns should be 200.', 'auchanequipment'),
     'public_files_missing'              => __('Files are missing under public/. Upload the full plugin package.', 'auchanequipment'),
     'files_in_legacy_js_css_not_in_public' => __('Files exist in old js/ or css/ folders but GLPI 11 only serves public/js and public/css. Use “Sync legacy assets” or move files manually.', 'auchanequipment'),
-    'public_files_present_but_http_404' => __('Files exist on disk but HTTP returns 404. This is a GLPI/web-server routing issue (not browser cache). Check GLPI version, document root, and marketplace path.', 'auchanequipment'),
+    'public_files_present_but_http_404' => __('Files exist on disk but HTTP returns 404. Upgrade to plugin 2.0.12+ which serves JS/CSS through PHP wrappers on restrictive servers.', 'auchanequipment'),
 ];
 
 $causeKey = (string) ($report['likely_cause'] ?? '');
-echo '<div class="alert alert-' . ($report['deployment_ok'] ? 'warning' : 'danger') . '">';
+$allHttpOk = true;
+foreach ($report['assets'] as $asset) {
+    if (($asset['http_ok'] ?? false) !== true) {
+        $allHttpOk = false;
+        break;
+    }
+}
+if (!$allHttpOk && $causeKey === 'deployment_ok') {
+    $causeKey = 'public_files_present_but_http_404';
+}
+
+echo '<div class="alert alert-' . ($allHttpOk ? 'success' : 'danger') . '">';
 echo '<strong>' . htmlescape(__('Likely cause', 'auchanequipment')) . ':</strong> ';
 echo htmlescape($causes[$causeKey] ?? $causeKey);
 echo '</div>';
@@ -71,13 +83,13 @@ echo '</dl></div></div>';
 
 echo '<div class="card mb-3"><div class="card-body">';
 echo '<h3 class="h5">' . htmlescape(__('Asset URLs vs disk', 'auchanequipment')) . '</h3>';
-echo '<p class="text-muted">' . htmlescape(__('setup.php hook paths must match public/ on disk. GLPI URL = /plugins/auchanequipment/{hook_path}.', 'auchanequipment')) . '</p>';
+echo '<p class="text-muted">' . htmlescape(__('GLPI URL uses PHP wrappers (hook_path). Source files stay in public/js and public/css on disk.', 'auchanequipment')) . '</p>';
 echo '<div class="table-responsive"><table class="table table-sm table-bordered">';
 echo '<thead><tr>';
 foreach ([
-    __('Hook', 'auchanequipment'),
-    __('public/ on disk', 'auchanequipment'),
-    __('legacy js/css', 'auchanequipment'),
+    __('Hook (URL)', 'auchanequipment'),
+    __('Source file', 'auchanequipment'),
+    __('On disk', 'auchanequipment'),
     __('HTTP', 'auchanequipment'),
     __('Test URL', 'auchanequipment'),
 ] as $heading) {
@@ -88,8 +100,8 @@ echo '</tr></thead><tbody>';
 foreach ($report['assets'] as $asset) {
     echo '<tr>';
     echo '<td><code>' . htmlescape((string) $asset['hook_path']) . '</code></td>';
+    echo '<td><code>' . htmlescape((string) ($asset['source_disk'] ?? '')) . '</code></td>';
     echo '<td>' . ($asset['public_exists'] ? 'OK' : 'MISSING') . '</td>';
-    echo '<td>' . ($asset['legacy_exists'] ? htmlescape((string) $asset['legacy_disk']) : '—') . '</td>';
     $http = $asset['http_status'] !== null ? (string) $asset['http_status'] : 'n/a';
     echo '<td>' . htmlescape($http) . '</td>';
     echo '<td><a href="' . htmlescape((string) $asset['url']) . '" target="_blank" rel="noopener">' . htmlescape((string) $asset['url']) . '</a></td>';
