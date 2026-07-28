@@ -229,21 +229,46 @@
         }
     }
 
-    function syncSnFieldsToMainForm() {
-        if (isReadOnly()) {
-            return;
-        }
-        var block = document.getElementById("auchan_sn_block");
-        if (!block || !window.jQuery) {
-            return;
+    function getMainTicketForm() {
+        if (!window.jQuery) {
+            return null;
         }
         var $form = window.jQuery(
             'form[name="asset_form"], form#main-form, #itil-object-container form[method="post"]'
         ).first();
-        if (!$form.length) {
+        return $form.length ? $form : null;
+    }
+
+    function snBlockIsInsideMainForm() {
+        var block = document.getElementById("auchan_sn_block");
+        var $form = getMainTicketForm();
+        if (!block || !$form) {
+            return false;
+        }
+        return $form[0].contains(block);
+    }
+
+    function cleanupSnSyncDuplicates() {
+        if (!window.jQuery) {
             return;
         }
-        $form.find("input.auchan-sn-sync").remove();
+        window.jQuery("form input.auchan-sn-sync").remove();
+    }
+
+    function syncSnFieldsToMainForm() {
+        if (isReadOnly()) {
+            return;
+        }
+        cleanupSnSyncDuplicates();
+        if (snBlockIsInsideMainForm()) {
+            // SN inputs are already in the ticket form; duplicate hidden names break GLPI refreshContainer().
+            return;
+        }
+        var block = document.getElementById("auchan_sn_block");
+        var $form = getMainTicketForm();
+        if (!block || !$form) {
+            return;
+        }
         ["auchan_sn", "auchan_assets_id", "auchan_asset_itemtype", "auchan_computers_id"].forEach(function (name) {
             var $el = window.jQuery('[name="' + name + '"]', block);
             if (!$el.length) {
@@ -339,6 +364,7 @@
         if (!document.getElementById("auchan_sn_block") || isFormRendererPage()) {
             return;
         }
+        cleanupSnSyncDuplicates();
         bindGlobalsOnce();
         bindCategoryWatcher();
     }

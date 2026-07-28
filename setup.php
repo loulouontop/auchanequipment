@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.8');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.11');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -100,6 +100,13 @@ function plugin_auchanequipment_load_translations(): void
 function plugin_auchanequipment_post_init(): void
 {
     plugin_auchanequipment_load_translations();
+
+    if (class_exists('PluginAuchanequipmentPublicassets', false)) {
+        if (PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles() !== []) {
+            PluginAuchanequipmentPublicassets::syncLegacyAssetsToPublic();
+        }
+    }
+
     plugin_auchanequipment_register_asset_hooks();
     if (class_exists('PluginAuchanequipmentComputerstatus', false)) {
         PluginAuchanequipmentComputerstatus::syncManagedStateVisibilities();
@@ -202,14 +209,14 @@ function plugin_init_auchanequipment(): void
         'Ticket' => ['PluginAuchanequipmentTicketintervention', 'deleteForTicket'],
     ];
 
-    // GLPI 11 serves plugin assets from the plugin `public/` directory.
-    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/sn-success-ui.js';
-    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/ticket-sn.js';
-    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn-config.php';
-    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/form-sn.js';
-    $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = 'js/custom-fields.js';
-    $PLUGIN_HOOKS['add_css']['auchanequipment'][] = 'css/custom-fields.css';
-    $PLUGIN_HOOKS['add_css']['auchanequipment'][] = 'css/helpdesk-sn.css';
+    // GLPI 11: hook paths are relative to plugin public/ (see PluginAuchanequipmentPublicassets).
+    foreach (PluginAuchanequipmentPublicassets::getRegisteredAssets() as $asset) {
+        if ($asset['type'] === 'js') {
+            $PLUGIN_HOOKS['add_javascript']['auchanequipment'][] = $asset['hook'];
+        } else {
+            $PLUGIN_HOOKS['add_css']['auchanequipment'][] = $asset['hook'];
+        }
+    }
     if (Session::haveRight('config', UPDATE)) {
         $PLUGIN_HOOKS['config_page']['auchanequipment'] = 'front/config.form.php';
     }
@@ -269,12 +276,25 @@ function plugin_auchanequipment_check_config(bool $verbose = false): bool
         return true;
     }
 
+    $misplaced = PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles();
+
     if ($verbose) {
         echo '<div class="alert alert-danger">';
         echo '<strong>' . htmlescape(__('Plugin public assets are missing on the server.', 'auchanequipment')) . '</strong><br>';
-        echo htmlescape(
-            __('Copy the entire plugin public/ folder to the server. GLPI 11 serves JS/CSS from plugins/auchanequipment/public/.', 'auchanequipment')
-        );
+        if ($misplaced !== []) {
+            echo htmlescape(
+                __('Files were found in old js/ or css/ folders but GLPI 11 only serves public/js and public/css. Move or sync them, then open Asset deployment diagnostics.', 'auchanequipment')
+            );
+            echo '<ul class="mb-2 mt-2">';
+            foreach ($misplaced as $file) {
+                echo '<li><code>' . htmlescape($file) . '</code></li>';
+            }
+            echo '</ul>';
+        } else {
+            echo htmlescape(
+                __('Copy the entire plugin public/ folder to the server. GLPI 11 serves JS/CSS from plugins/auchanequipment/public/.', 'auchanequipment')
+            );
+        }
         echo '<ul class="mb-0 mt-2">';
         foreach ($missing as $file) {
             echo '<li><code>' . htmlescape($file) . '</code></li>';

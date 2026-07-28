@@ -40,6 +40,13 @@ function plugin_auchanequipment_install(array $params = []): bool
 
     plugin_auchanequipment_clear_translation_cache();
 
+    if (is_readable(__DIR__ . '/inc/publicassets.class.php')) {
+        require_once __DIR__ . '/inc/publicassets.class.php';
+        if (class_exists('PluginAuchanequipmentPublicassets', false)) {
+            PluginAuchanequipmentPublicassets::syncLegacyAssetsToPublic();
+        }
+    }
+
     return true;
 
 }
@@ -85,6 +92,13 @@ function plugin_auchanequipment_upgrade($version): bool
     }
 
     plugin_auchanequipment_clear_translation_cache();
+
+    if (is_readable(__DIR__ . '/inc/publicassets.class.php')) {
+        require_once __DIR__ . '/inc/publicassets.class.php';
+        if (class_exists('PluginAuchanequipmentPublicassets', false)) {
+            PluginAuchanequipmentPublicassets::syncLegacyAssetsToPublic();
+        }
+    }
 
     return true;
 }

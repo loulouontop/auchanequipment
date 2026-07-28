@@ -256,6 +256,8 @@ echo '<div class="container-fluid pt-2 pb-3">';
 TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig', [
 
     'missing_public_assets' => PluginAuchanequipmentPublicassets::getMissingFiles(),
+    'misplaced_legacy_assets' => PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles(),
+    'asset_debug_url'    => $CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/debug.assets.php',
 
     'can_write'          => $can_write,
 

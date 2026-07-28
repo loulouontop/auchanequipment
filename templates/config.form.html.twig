@@ -6,13 +6,29 @@
     {% if missing_public_assets is defined and missing_public_assets|length > 0 %}
         <div class="alert alert-danger mb-3">
             <strong>{{ __('Plugin public assets are missing on the server.', 'auchanequipment') }}</strong>
-            <p class="mb-2">{{ __('Forms and serial-number checks need the plugin public/ folder. Upload the full plugin package (including public/js and public/css) to the GLPI server, then hard-refresh the browser.', 'auchanequipment') }}</p>
-            <ul class="mb-0">
+            {% if misplaced_legacy_assets is defined and misplaced_legacy_assets|length > 0 %}
+                <p class="mb-2">{{ __('Files were found in old js/ or css/ folders but GLPI 11 only serves public/js and public/css. Reinstall plugin 2.0.9+ or open Asset deployment diagnostics.', 'auchanequipment') }}</p>
+                <ul class="mb-2">
+                    {% for file in misplaced_legacy_assets %}
+                        <li><code>{{ file }}</code></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="mb-2">{{ __('Forms and serial-number checks need the plugin public/ folder. Upload the full plugin package (including public/js and public/css) to the GLPI server, then hard-refresh the browser.', 'auchanequipment') }}</p>
+            {% endif %}
+            <ul class="mb-2">
                 {% for file in missing_public_assets %}
                     <li><code>{{ file }}</code></li>
                 {% endfor %}
             </ul>
+            {% if asset_debug_url is defined and asset_debug_url %}
+                <a class="btn btn-sm btn-outline-danger" href="{{ asset_debug_url }}">{{ __('Open asset deployment diagnostics', 'auchanequipment') }}</a>
+            {% endif %}
         </div>
+    {% elseif asset_debug_url is defined and asset_debug_url %}
+        <p class="mb-3">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ asset_debug_url }}">{{ __('Open asset deployment diagnostics', 'auchanequipment') }}</a>
+        </p>
     {% endif %}
     <style>
         .auchanequipment-config .auchanequipment-config__section-card {
