@@ -1,30 +1,37 @@
 # Auchan Equipment Management - documentation
 
-Plugin version **1.0.0** for GLPI **11.0+** (PHP **8.1+**).
+Plugin version **2.0.12** for GLPI **11.0+** (PHP **8.1+**).
 
 ## Guides
 
 | Document | Audience |
 |----------|----------|
-| [User guide (self-service)](user-guide.md) | Store staff creating **tickets** (advanced ticket interface) |
-| [Technician guide](technician-guide.md) | Technicians in the **central** interface (tickets, assets, service card) |
-| [Administrator guide](administrator-guide.md) | GLPI administrators (install, plugin configuration, import) |
+| [User guide (self-service)](user-guide.md) | Store staff — tickets and GLPI Forms |
+| [Technician guide](technician-guide.md) | Technicians in the **central** interface |
+| [Administrator guide](administrator-guide.md) | Install, configuration, import, troubleshooting |
 | [Technical architecture](technical-architecture.md) | Developers and technical maintainers |
 
-## UAT and feedback schedule
+## Key features (v2.0.x)
 
-**This week:** test the plugin against your requirements document and real scenarios (tickets, assets, import, service card, notifications). Note anything that is missing, wrong, or does not behave as described in the requirements, then send your test report.
-
-**Next week:** corrections and adjustments will be planned based on that report.
-
-Report with:
-
-- Steps to reproduce
-- Expected vs actual behaviour
-- Screenshots
+- **Serial number check** on standard tickets and **GLPI Forms** (monitored ITIL categories)
+- **Check** button with **Equipment identified** success card (Type, Name, Model, Location)
+- Server-side validation on ticket submit
+- Asset extension fields, ticket interventions, FAR CSV import, service card, manager notifications
+- **Asset deployment diagnostics** for troubleshooting JS/CSS loading on UAT/production
 
 ## Quick links
 
-- **Configuration:** *Setup → Plugins → Auchan Equipment → Configure*
-- **Sample CSV:** `tools/sample_far_glpi.csv`
-- **Plugin log:** `files/_log/plugin_auchanequipment.log`
+| Resource | Path |
+|----------|------|
+| **Configuration** | *Setup → Plugins → Auchan Equipment → Configure* |
+| **Asset diagnostics** | `/plugins/auchanequipment/front/debug.assets.php` |
+| **Sample CSV** | `tools/sample_far_glpi.csv` |
+| **Plugin log** | `files/_log/plugin_auchanequipment.log` |
+
+## UAT and feedback
+
+Report issues with:
+
+- Steps to reproduce
+- Expected vs actual behaviour
+- Screenshot of **Asset deployment diagnostics** (if SN field or assets fail to load)

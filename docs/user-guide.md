@@ -1,6 +1,6 @@
 # Auchan Equipment Management - User guide (self-service)
 
-For **store staff and end users** who create **tickets** in GLPI using the **advanced ticket creation** interface (same layout as technicians, via your self-service profile). You do not need full technician rights.
+For **store staff and end users** who create **tickets** in GLPI — via the **standard ticket form** or **GLPI Forms** (service catalog).
 
 Technicians handle closure and repair details — see the [Technician guide](technician-guide.md).
 
@@ -8,7 +8,12 @@ Technicians handle closure and repair details — see the [Technician guide](tec
 
 ## 1. Where you create requests
 
-Open **Create a ticket** in the helpdesk / self-service portal (not the old GLPI Form builder flow).
+You may use either:
+
+| Interface | How to open |
+|-----------|-------------|
+| **Create a ticket** | Helpdesk / self-service portal — advanced ticket creation |
+| **GLPI Form** | Service catalog form (e.g. equipment repair request) |
 
 Typical fields:
 
@@ -17,20 +22,30 @@ Typical fields:
 | **Category** | Type of request (repair, registration, etc.) |
 | **Serial number** | Shown for certain categories — **required** when visible |
 | **Title / description** | What is wrong or what you need |
-| Other fields | As shown on the ticket form |
 
-Choose the **correct category** first — it controls whether the serial number is required and how your request is routed.
+Choose the **correct category** first — it controls whether the serial number is required.
 
 ---
 
-## 2. Serial number on the ticket form
+## 2. Serial number field
 
 For categories configured by your administrator (monitored categories):
 
-1. Select the category.
-2. A **Serial number** field appears at the **top** of the form.
+1. Select the category (on a GLPI Form, this may be an ITIL category question).
+2. A **Serial number** field appears with a **Check** button.
 3. Enter the serial **exactly** as on the equipment label.
-4. Complete the rest of the ticket and submit.
+4. Click **Check** — a green box confirms the equipment:
+
+   ```
+   ✓ Equipment identified
+     Type:     Computer
+     Name:     POS-Till-03
+     Model:    Dell OptiPlex 7090
+   ```
+
+5. Complete the rest of the ticket/form and submit.
+
+If the serial is wrong or not in the database, **Check** shows an error and the ticket will not save.
 
 ---
 
@@ -38,15 +53,15 @@ For categories configured by your administrator (monitored categories):
 
 ### Case A — Repair on **existing** equipment (serial **found**)
 
-**When:** Monitored category + serial exists in the equipment database (correct entity).
+**When:** Monitored category + serial exists in the equipment database.
 
 **What happens after submit:**
 
 - A **ticket** is created.
 - The equipment is **linked** to the ticket.
-- A **summary** follow-up is added (`--- Echipament asociat ---`) with model, location, warranty, etc.
+- A **summary** follow-up is added with model, location, warranty, etc.
 - Equipment status may change to **Under repair**.
-- A **manager** may receive an email if the category is mapped in plugin configuration.
+- A **manager** may receive an email if configured.
 
 ---
 
@@ -56,88 +71,61 @@ For categories configured by your administrator (monitored categories):
 
 **What you see:**
 
-- The ticket **does not save**.
-- An error message (Romanian by default) explains that the serial was not found and suggests using the **new equipment registration** category.
+- The ticket **does not save** (or Check shows an error before submit).
+- A message explains the serial was not found and suggests the registration category.
 
 **What you should do:**
 
 1. Check the serial (typos, spaces).
-2. If correct, use the **registration** category and provide the information requested there.
+2. Use the **registration** category if equipment is new.
 3. After Assets adds the equipment, use Case A for future repairs.
 
 ---
 
 ### Case C — Category **without** serial check
 
-**When:** Category is **not** in the administrator’s monitored list.
-
-**What you do:**
+**When:** Category is **not** in the administrator's monitored list.
 
 - Fill the ticket normally; the serial block stays hidden.
-
-**What happens:**
-
-- Standard ticket creation — no automatic serial validation from this plugin.
 
 ---
 
 ### Case D — **New equipment registration**
 
-**When:** Equipment is not yet in GLPI.
-
-**What you do:**
-
 1. Choose the **registration** category.
-2. Provide serial, model, store, and other details as requested.
-3. Submit.
-
-**What happens:**
-
-- Ticket goes to Assets / technicians for validation and creation (or FAR import).
-- After the asset exists, future repairs use **Case A**.
+2. Provide serial, model, store, and other details.
+3. Submit — Assets / technicians validate and create the asset.
 
 ---
 
 ## 4. What you do not see
 
-- **Technician-only block** — Below the serial area you may see a line `--- Reserved for technician ---` and extra fields (solution type, labour costs, etc.). Those are for technicians when **closing** the ticket; you can leave them empty when creating the request.
+- **Technician-only block** — `--- Reserved for technician ---` and intervention fields are for technicians when **closing** the ticket.
 
 ---
 
 ## 5. Tips for serial numbers
 
 - Copy from the label; avoid extra spaces.
-- Use the same format as stored in the system.
-- If unsure which category to use, ask your store manager or helpdesk contact.
+- Use **Check** before submitting to confirm the equipment.
+- If unsure which category to use, ask your store manager or helpdesk.
 
 ---
 
-## 6. After you submit
-
-| You can… | You cannot… |
-|----------|-------------|
-| Track the ticket in the portal (if enabled) | Change linked equipment yourself |
-| Add follow-ups if allowed | Close the ticket as solved (technicians do that) |
-| Open a **new** request for a different problem | Bypass serial validation on a repair category with a wrong serial |
-
-When the ticket is **closed**, equipment may return to **In service** status.
-
----
-
-## 7. Problems
+## 6. Problems
 
 | Problem | What to try |
 |---------|-------------|
 | Serial field does not appear | Wrong category — pick a monitored repair category |
-| Ticket will not save — serial error | Serial not in database — use registration category or contact Assets |
+| Check shows not found | Serial not in database — use registration category |
 | Serial exists but fails | Equipment may be in another entity — contact Assets |
-| Wrong category | Cancel and create a new ticket with the correct category |
+| Check button does nothing | Contact IT — plugin assets may not be loaded |
 
-Your administrator can check monitored categories and logs: `files/_log/plugin_auchanequipment.log`.
+Your administrator can check: *Setup → Plugins → Auchan Equipment → Configure* → **Asset deployment diagnostics**.
 
 ---
 
-## 8. Related documentation
+## 7. Related documentation
 
-- [Technician guide](technician-guide.md) — technician side
-- [Administrator guide](administrator-guide.md) — configuration (IT only)
+- [Technician guide](technician-guide.md)
+- [Administrator guide](administrator-guide.md)
