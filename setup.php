@@ -173,6 +173,9 @@ function plugin_init_auchanequipment(): void
     if ($DB->tableExists('glpi_plugin_auchanequipment_computerfields')) {
         PluginAuchanequipmentComputerfield::ensureSchema();
     }
+    if ($DB->tableExists('glpi_plugin_auchanequipment_ticketinterventions')) {
+        PluginAuchanequipmentTicketintervention::ensureSchema();
+    }
 
     Plugin::registerClass('PluginAuchanequipmentPosition');
     Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');

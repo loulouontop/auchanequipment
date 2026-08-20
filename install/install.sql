@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_computerfields` (
 CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_ticketinterventions` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
-    `solution_type` VARCHAR(80) DEFAULT NULL,
+    `solution_type` VARCHAR(255) DEFAULT NULL,
     `labour_type` VARCHAR(20) NOT NULL DEFAULT '',
     `parts_supplier` VARCHAR(190) DEFAULT NULL,
     `parts_product_code` VARCHAR(120) DEFAULT NULL,

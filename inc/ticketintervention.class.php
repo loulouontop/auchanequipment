@@ -9,6 +9,20 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         return 'glpi_plugin_auchanequipment_ticketinterventions';
     }
 
+    public static function ensureSchema(): void
+    {
+        global $DB;
+
+        $table = self::getTable();
+        if (!$DB->tableExists($table)) {
+            return;
+        }
+
+        if ($DB->fieldExists($table, 'solution_type')) {
+            $DB->doQuery("ALTER TABLE `$table` MODIFY `solution_type` VARCHAR(255) DEFAULT NULL");
+        }
+    }
+
     public static function deleteForTicket(Ticket $item): void
     {
         global $DB;

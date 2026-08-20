@@ -84,6 +84,14 @@ function plugin_auchanequipment_upgrade($version): bool
         }
     }
 
+    if (is_readable(__DIR__ . '/inc/ticketintervention.class.php')) {
+        require_once __DIR__ . '/inc/ticketintervention.class.php';
+        if (class_exists('PluginAuchanequipmentTicketintervention', false)
+            && $DB->tableExists('glpi_plugin_auchanequipment_ticketinterventions')) {
+            PluginAuchanequipmentTicketintervention::ensureSchema();
+        }
+    }
+
     if (is_readable(__DIR__ . '/inc/computerstatus.class.php')) {
         require_once __DIR__ . '/inc/computerstatus.class.php';
         if (class_exists('PluginAuchanequipmentComputerstatus', false)) {
