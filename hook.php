@@ -47,6 +47,18 @@ function plugin_auchanequipment_install(array $params = []): bool
         }
     }
 
+    if (defined('PLUGIN_AUCHANEQUIPMENT_VERSION') && $DB->tableExists('glpi_plugins')) {
+        $DB->updateOrInsert(
+            'glpi_plugins',
+            [
+                'version' => PLUGIN_AUCHANEQUIPMENT_VERSION,
+            ],
+            [
+                'directory' => 'auchanequipment',
+            ]
+        );
+    }
+
     return true;
 
 }
@@ -54,6 +66,19 @@ function plugin_auchanequipment_install(array $params = []): bool
 function plugin_auchanequipment_upgrade($version): bool
 {
     global $DB;
+
+    if (defined('PLUGIN_AUCHANEQUIPMENT_VERSION') && $DB->tableExists('glpi_plugins')) {
+        $DB->updateOrInsert(
+            'glpi_plugins',
+            [
+                'version' => PLUGIN_AUCHANEQUIPMENT_VERSION,
+                'state'   => 1,
+            ],
+            [
+                'directory' => 'auchanequipment',
+            ]
+        );
+    }
 
     if (is_readable(__DIR__ . '/install/install.sql')) {
         foreach (explode(';', (string) file_get_contents(__DIR__ . '/install/install.sql')) as $query) {
@@ -125,48 +150,10 @@ function plugin_auchanequipment_clear_translation_cache(): void
 }
 
 function plugin_auchanequipment_uninstall(): bool
-
 {
-
-    global $DB;
-
-
-
-    foreach ([
-
-        'glpi_plugin_auchanequipment_ticketinterventions',
-
-        'glpi_plugin_auchanequipment_computerfields',
-
-        'glpi_plugin_auchanequipment_warrantyanswers',
-
-        'glpi_plugin_auchanequipment_labourtypes',
-
-        'glpi_plugin_auchanequipment_solutiontypes',
-
-        'glpi_plugin_auchanequipment_positions',
-
-        'glpi_plugin_auchanequipment_ticketfields',
-
-        'glpi_plugin_auchanequipment_managernotifications',
-        'glpi_plugin_auchanequipment_categorymanagers',
-        'glpi_plugin_auchanequipment_sncategories',
-        'glpi_plugin_auchanequipment_pluginconfig',
-
-    ] as $table) {
-
-        if ($DB->tableExists($table)) {
-
-            $DB->dropTable($table, true);
-
-        }
-
-    }
-
-
-
+    // Intentionally keep all tables and data intact so reinstallation or upgrade preserves existing records.
+    plugin_auchanequipment_clear_translation_cache();
     return true;
-
 }
 
 
