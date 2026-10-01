@@ -283,9 +283,10 @@ sequenceDiagram
 
 ## 6. Ticket intervention
 
-- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator`.
-- Visibility: monitored category + SN monitoring enabled.
-- Closure: `Ticketintervention::validatePostForClosure` in `preTicketUpdate`.
+- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator` (existing tickets, central UI).
+- **Resolution type:** all categories; mandatory only on solve / add solution.
+- **Labour / costs / total:** `#auchan-ticket-labour-scope`, only for plugin-monitored categories (toggled by JS on category change).
+- Closure: `Ticketintervention::validatePostForClosure` — resolution always; labour only when monitored.
 
 ---
 
