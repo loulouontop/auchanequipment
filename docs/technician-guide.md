@@ -76,7 +76,7 @@ For **non-monitored** categories: no serial block from this plugin.
 
 ## 4. Ticket intervention block
 
-Shown when the ticket **category** is monitored.
+Shown when the ticket **category** is monitored, **after creation**, on the **central** (technician) interface only — not on GLPI Forms or helpdesk.
 
 Separator: `--- Reserved for technician ---`.
 
@@ -84,7 +84,7 @@ Separator: `--- Reserved for technician ---`.
 
 | Field | Notes |
 |-------|--------|
-| **Solution type** | Repair, replacement, inspection, other |
+| **Resolution type** | Native GLPI dropdown; mandatory only when solving or adding a solution (normal Save without solving is allowed) |
 | **Labour type** | **Internal** or **External** |
 | **Covered by warranty** | Yes / No |
 

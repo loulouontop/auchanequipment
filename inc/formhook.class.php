@@ -144,6 +144,11 @@ class PluginAuchanequipmentFormhook
         $input = is_array($ticket->input ?? null) ? $ticket->input : [];
         $postData = array_merge($_POST, $_REQUEST, $input);
 
+        // Forms / helpdesk: never enforce resolution type or intervention mandatory rules.
+        if (!PluginAuchanequipmentFormui::shouldEnforceTicketInterventionRules()) {
+            return $input;
+        }
+
         if ($input === []) {
             self::tryPersistTicketIntervention($ticket, $postData);
 
@@ -178,6 +183,11 @@ class PluginAuchanequipmentFormhook
     {
         $input = is_array($solution->input ?? null) ? $solution->input : [];
         if (($input['itemtype'] ?? '') !== Ticket::getType()) {
+            return $input;
+        }
+
+        // Forms / helpdesk: do not block adding a solution on missing resolution type.
+        if (!PluginAuchanequipmentFormui::shouldEnforceTicketInterventionRules()) {
             return $input;
         }
 

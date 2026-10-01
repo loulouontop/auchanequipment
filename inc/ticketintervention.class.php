@@ -467,6 +467,9 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
+     * Soft save: labour/cost rules only when intervention data is present.
+     * Resolution type is NOT required here (edit + save must succeed without it).
+     *
      * @return array<string, mixed>|false
      */
     public static function validatePostForSave(array $post)
@@ -476,28 +479,31 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             return $post;
         }
 
-        return self::validateInterventionRequiredFields($post);
+        return self::validateInterventionRequiredFields($post, false);
     }
 
     /**
+     * Solve / add solution: resolution type and labour rules are mandatory.
+     *
      * @return array<string, mixed>|false
      */
     public static function validatePostForClosure(array $post)
     {
         $post = self::normalizeInterventionPost($post);
 
-        return self::validateInterventionRequiredFields($post);
+        return self::validateInterventionRequiredFields($post, true);
     }
 
     /**
      * @return array<string, mixed>|false
      */
-    private static function validateInterventionRequiredFields(array $post)
+    private static function validateInterventionRequiredFields(array $post, bool $requireResolutionType)
     {
         $errors = [];
 
-        if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
-            $errors[] = __('Solution type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
+        if ($requireResolutionType
+            && (int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
+            $errors[] = __('Resolution type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
         }
 
         $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
@@ -594,7 +600,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         $solution = PluginAuchanequipmentFormui::renderNativeSolutionTypeDropdown($solutionId, $canedit);
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Solution type', 'auchanequipment'),
+            __('Resolution type', 'auchanequipment'),
             $solution['html'],
             ['mandatory' => true, 'field_id' => $solution['field_id']]
         );

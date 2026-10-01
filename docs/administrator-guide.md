@@ -144,7 +144,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | Dropdown | Purpose |
 |----------|---------|
 | **Position** | Asset position in store |
-| **Solution type** | Ticket intervention |
+| **Resolution type** | Ticket intervention (central UI; mandatory on solve / add solution) |
 | **Labour type** | `internal` / `external` |
 | **Warranty answer** | Yes / No for covered by warranty |
 
