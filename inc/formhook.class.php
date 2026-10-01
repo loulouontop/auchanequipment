@@ -36,20 +36,29 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        if (!PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item)) {
+        if (!PluginAuchanequipmentFormui::canAccessTicketForm($item)) {
+            return;
+        }
+        if (!PluginAuchanequipmentSncategory::isSnCheckEnabled()) {
             return;
         }
 
         self::$ticketFormRendered = true;
 
         $canedit = $item->canEdit($item->fields['id'] ?? -1);
-        $showLabour = PluginAuchanequipmentFormui::shouldShowTicketLabourBlock($item);
+        $visible = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
 
-        PluginAuchanequipmentTickethook::renderTechnicianSeparator();
+        if ($visible) {
+            PluginAuchanequipmentTickethook::renderTechnicianSeparator();
+        }
+
+        if (!$visible) {
+            return;
+        }
 
         echo '<div id="auchan-ticket-scope" class="w-100" data-auchan-monitored-categories="1">';
-        PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit, $showLabour);
+        PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit);
         echo '</div>';
 
         echo Html::scriptBlock(
@@ -322,7 +331,16 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        // Resolution type is saved for all categories; labour fields are only posted when visible.
+        $catId = (int) (
+            $post['itilcategories_id']
+            ?? $ticket->input['itilcategories_id']
+            ?? $ticket->fields['itilcategories_id']
+            ?? 0
+        );
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return;
+        }
+
         if (PluginAuchanequipmentTicketintervention::saveForTicket($id, $post)) {
             PluginAuchanequipmentPluginlog::info(
                 sprintf('Ticket intervention saved for ticket #%d.', $id)
@@ -335,14 +353,14 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
-     * Soft save: labour rules only for monitored categories when labour data is present.
-     *
      * @param array<string, mixed> $extraPost
      */
     private static function validateMonitoredTicketInterventionForSave(Ticket $ticket, array $extraPost = []): bool
     {
-        $catId = self::resolveTicketCategoryId($ticket, $extraPost);
-        $requireLabour = PluginAuchanequipmentSncategory::shouldValidateForCategory($catId);
+        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return true;
+        }
 
         $postData = self::collectInterventionRequestData(null, $extraPost);
 
@@ -351,18 +369,18 @@ class PluginAuchanequipmentFormhook
             $postData
         );
 
-        return PluginAuchanequipmentTicketintervention::validatePostForSave($post, $requireLabour) !== false;
+        return PluginAuchanequipmentTicketintervention::validatePostForSave($post) !== false;
     }
 
     /**
-     * Solve / add solution: resolution type for all categories; labour only when monitored.
-     *
      * @param array<string, mixed> $extraPost
      */
     private static function validateMonitoredTicketIntervention(Ticket $ticket, array $extraPost = []): bool
     {
-        $catId = self::resolveTicketCategoryId($ticket, $extraPost);
-        $requireLabour = PluginAuchanequipmentSncategory::shouldValidateForCategory($catId);
+        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
+            return true;
+        }
 
         $postData = self::collectInterventionRequestData(null, $extraPost);
 
@@ -371,20 +389,7 @@ class PluginAuchanequipmentFormhook
             $postData
         );
 
-        return PluginAuchanequipmentTicketintervention::validatePostForClosure($post, $requireLabour) !== false;
-    }
-
-    /**
-     * @param array<string, mixed> $extraPost
-     */
-    private static function resolveTicketCategoryId(Ticket $ticket, array $extraPost = []): int
-    {
-        return (int) (
-            $extraPost['itilcategories_id']
-            ?? $ticket->input['itilcategories_id']
-            ?? $ticket->fields['itilcategories_id']
-            ?? 0
-        );
+        return PluginAuchanequipmentTicketintervention::validatePostForClosure($post) !== false;
     }
 
     /**

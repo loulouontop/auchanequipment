@@ -467,41 +467,38 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
-     * Soft save: labour/cost rules only when labour block applies and labour data is present.
+     * Soft save: labour/cost rules only when intervention data is present.
      * Resolution type is NOT required here (edit + save must succeed without it).
      *
      * @return array<string, mixed>|false
      */
-    public static function validatePostForSave(array $post, bool $requireLabour = true)
+    public static function validatePostForSave(array $post)
     {
         $post = self::normalizeInterventionPost($post);
-        if (!$requireLabour || !self::hasMeaningfulLabourData($post)) {
+        if (!self::hasMeaningfulInterventionData($post)) {
             return $post;
         }
 
-        return self::validateInterventionRequiredFields($post, false, true);
+        return self::validateInterventionRequiredFields($post, false);
     }
 
     /**
-     * Solve / add solution: resolution type always; labour rules only for monitored categories.
+     * Solve / add solution: resolution type and labour rules are mandatory.
      *
      * @return array<string, mixed>|false
      */
-    public static function validatePostForClosure(array $post, bool $requireLabour = true)
+    public static function validatePostForClosure(array $post)
     {
         $post = self::normalizeInterventionPost($post);
 
-        return self::validateInterventionRequiredFields($post, true, $requireLabour);
+        return self::validateInterventionRequiredFields($post, true);
     }
 
     /**
      * @return array<string, mixed>|false
      */
-    private static function validateInterventionRequiredFields(
-        array $post,
-        bool $requireResolutionType,
-        bool $requireLabour = true
-    ) {
+    private static function validateInterventionRequiredFields(array $post, bool $requireResolutionType)
+    {
         $errors = [];
 
         if ($requireResolutionType
@@ -509,29 +506,27 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $errors[] = __('Resolution type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
         }
 
-        if ($requireLabour) {
-            $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
-            if ($labourId <= 0) {
-                $errors[] = __('Labour type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
-            } else {
-                $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
-                    PluginAuchanequipmentLabourtype::class,
-                    $labourId
-                );
-                if ($labourType === 'internal') {
-                    if (!self::isNumericFieldFilled($post['auchan_labour_cost'] ?? '')) {
-                        $errors[] = __('Internal labour cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
-                    }
-                    if (!self::isNumericFieldFilled($post['auchan_labour_hours'] ?? '')) {
-                        $errors[] = __('Hours worked is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
-                    }
-                } elseif ($labourType === 'external') {
-                    if (!self::isNumericFieldFilled($post['auchan_partner_cost'] ?? '')) {
-                        $errors[] = __('External partner cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
-                    }
-                    if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) <= 0) {
-                        $errors[] = __('Covered by warranty is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
-                    }
+        $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
+        if ($labourId <= 0) {
+            $errors[] = __('Labour type is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
+        } else {
+            $labourType = PluginAuchanequipmentFormui::resolveCommentFromDropdownId(
+                PluginAuchanequipmentLabourtype::class,
+                $labourId
+            );
+            if ($labourType === 'internal') {
+                if (!self::isNumericFieldFilled($post['auchan_labour_cost'] ?? '')) {
+                    $errors[] = __('Internal labour cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
+                }
+                if (!self::isNumericFieldFilled($post['auchan_labour_hours'] ?? '')) {
+                    $errors[] = __('Hours worked is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
+                }
+            } elseif ($labourType === 'external') {
+                if (!self::isNumericFieldFilled($post['auchan_partner_cost'] ?? '')) {
+                    $errors[] = __('External partner cost is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
+                }
+                if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) <= 0) {
+                    $errors[] = __('Covered by warranty is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
                 }
             }
         }
@@ -545,44 +540,6 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         }
 
         return $post;
-    }
-
-    /**
-     * @param array<string, mixed> $post
-     */
-    public static function hasMeaningfulLabourData(array $post): bool
-    {
-        if ((int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0) > 0) {
-            return true;
-        }
-        if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) > 0) {
-            return true;
-        }
-
-        foreach ([
-            'auchan_parts_supplier',
-            'auchan_parts_product_code',
-            'auchan_partner_name',
-            'auchan_partner_invoice_no',
-        ] as $key) {
-            if (trim((string) ($post[$key] ?? '')) !== '') {
-                return true;
-            }
-        }
-
-        foreach ([
-            'auchan_labour_cost',
-            'auchan_labour_hours',
-            'auchan_partner_cost',
-            'auchan_travel_cost',
-            'auchan_travel_distance_km',
-        ] as $key) {
-            if (self::isNumericFieldFilled($post[$key] ?? '')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public static function hasAuchanPostData(array $post): bool
@@ -606,7 +563,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         return false;
     }
 
-    public static function showOnTicketForm(Ticket $ticket, bool $canedit, bool $showLabour = true): void
+    public static function showOnTicketForm(Ticket $ticket, bool $canedit): void
     {
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
@@ -647,9 +604,6 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $solution['html'],
             ['mandatory' => true, 'field_id' => $solution['field_id']]
         );
-
-        $labourScopeHidden = $showLabour ? '' : ' style="display:none;"';
-        echo '<div id="auchan-ticket-labour-scope" class="w-100"' . $labourScopeHidden . '>';
 
         $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
             PluginAuchanequipmentLabourtype::class,
@@ -800,8 +754,6 @@ JS
                 ['id' => 'auchan_total_cost', 'readonly' => true]
             )
         );
-
-        echo '</div>'; // #auchan-ticket-labour-scope
 
         PluginAuchanequipmentFormui::closeFieldsContainer();
         echo '</div>';

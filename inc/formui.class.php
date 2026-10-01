@@ -111,8 +111,8 @@ class PluginAuchanequipmentFormui
     }
 
     /**
-     * Technician separator + resolution type: existing tickets, central UI only
-     * (all categories — not limited to plugin monitored list).
+     * Technician intervention block is shown only on existing tickets in the central
+     * (technician) interface — never on create, helpdesk, or GLPI Forms.
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
     {
@@ -120,18 +120,6 @@ class PluginAuchanequipmentFormui
             return false;
         }
         if ($item->isNewItem() || (int) $item->getID() <= 0) {
-            return false;
-        }
-
-        return self::canAccessTicketForm($item);
-    }
-
-    /**
-     * Labour type, costs and total: only for ITIL categories selected in plugin config.
-     */
-    public static function shouldShowTicketLabourBlock(Ticket $item): bool
-    {
-        if (!self::shouldShowTicketTechnicianBlock($item)) {
             return false;
         }
 
@@ -143,7 +131,7 @@ class PluginAuchanequipmentFormui
      */
     public static function shouldEnforceTicketInterventionRules(): bool
     {
-        return (bool) Session::getLoginUserID()
+        return Session::getLoginUserID()
             && Session::getCurrentInterface() === 'central';
     }
 
