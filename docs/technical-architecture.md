@@ -145,7 +145,7 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | | `date_creation`, `date_mod` | timestamp | Audit |
 | `glpi_plugin_auchanequipment_ticketinterventions` | `id` | int | Primary key |
 | | `tickets_id` | int | FK → `glpi_tickets.id` (unique) |
-| | `solution_type` | varchar(255) | Native GLPI solution type **name** (resolution type dropdown; from `glpi_solutiontypes`) |
+| | `solution_type` | varchar(255) | Native GLPI solution type **name** (from `glpi_solutiontypes`) |
 | | `labour_type` | varchar(20) | `internal` or `external` |
 | | `parts_supplier` | varchar(190) | Supplier |
 | | `parts_product_code` | varchar(120) | Product code |
@@ -170,7 +170,7 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | `glpi_computers` | `id`, `serial`, `locations_id`, `states_id`, … | SN lookup target |
 | `glpi_locations` | `id`, `name`, `completename` | Ticket / asset location |
 | `glpi_states` | `id`, `name` | Asset state (Under Repair / In Service) |
-| `glpi_solutiontypes` | `id`, `name` | Native resolution types (ticket intervention dropdown) |
+| `glpi_solutiontypes` | `id`, `name` | Native solution types (ticket intervention dropdown) |
 | `glpi_itilcategories` | `id`, `name` | Ticket category |
 
 ---
