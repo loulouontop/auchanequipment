@@ -36,29 +36,21 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        if (!PluginAuchanequipmentFormui::canAccessTicketForm($item)) {
-            return;
-        }
-        if (!PluginAuchanequipmentSncategory::isSnCheckEnabled()) {
+        $showResolution = PluginAuchanequipmentFormui::shouldShowTicketResolutionBlock($item);
+        $showIntervention = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
+        if (!$showResolution && !$showIntervention) {
             return;
         }
 
         self::$ticketFormRendered = true;
 
         $canedit = $item->canEdit($item->fields['id'] ?? -1);
-        $visible = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
 
-        if ($visible) {
-            PluginAuchanequipmentTickethook::renderTechnicianSeparator();
-        }
-
-        if (!$visible) {
-            return;
-        }
+        PluginAuchanequipmentTickethook::renderTechnicianSeparator();
 
         echo '<div id="auchan-ticket-scope" class="w-100" data-auchan-monitored-categories="1">';
-        PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit);
+        PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit, $showIntervention);
         echo '</div>';
 
         echo Html::scriptBlock(
@@ -144,6 +136,11 @@ class PluginAuchanequipmentFormhook
         $input = is_array($ticket->input ?? null) ? $ticket->input : [];
         $postData = array_merge($_POST, $_REQUEST, $input);
 
+        // Forms / helpdesk: never enforce resolution type (or intervention) mandatory rules.
+        if (!PluginAuchanequipmentFormui::shouldEnforceResolutionTypeRules()) {
+            return $input;
+        }
+
         if ($input === []) {
             self::tryPersistTicketIntervention($ticket, $postData);
 
@@ -160,6 +157,11 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
 
+        if (!self::validateResolutionTypeForClosure($ticket, $postData)) {
+            $ticket->input = false;
+
+            return false;
+        }
         if (!self::validateMonitoredTicketIntervention($ticket, $postData)) {
             $ticket->input = false;
 
@@ -181,6 +183,11 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
 
+        // Forms / helpdesk: do not block adding a solution on missing resolution type.
+        if (!PluginAuchanequipmentFormui::shouldEnforceResolutionTypeRules()) {
+            return $input;
+        }
+
         $ticketId = (int) ($input['items_id'] ?? 0);
         if ($ticketId <= 0) {
             return $input;
@@ -191,13 +198,19 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
 
-        if (!self::validateMonitoredTicketIntervention($ticket, self::collectInterventionRequestData($solution))) {
+        $requestData = self::collectInterventionRequestData($solution);
+        if (!self::validateResolutionTypeForClosure($ticket, $requestData)) {
+            $solution->input = false;
+
+            return false;
+        }
+        if (!self::validateMonitoredTicketIntervention($ticket, $requestData)) {
             $solution->input = false;
 
             return false;
         }
 
-        self::tryPersistTicketIntervention($ticket, self::collectInterventionRequestData($solution));
+        self::tryPersistTicketIntervention($ticket, $requestData);
 
         return $input;
     }
@@ -321,16 +334,7 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        $catId = (int) (
-            $post['itilcategories_id']
-            ?? $ticket->input['itilcategories_id']
-            ?? $ticket->fields['itilcategories_id']
-            ?? 0
-        );
-        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
-            return;
-        }
-
+        // Resolution type is saved for all categories; solution/labour only when posted.
         if (PluginAuchanequipmentTicketintervention::saveForTicket($id, $post)) {
             PluginAuchanequipmentPluginlog::info(
                 sprintf('Ticket intervention saved for ticket #%d.', $id)
@@ -343,11 +347,13 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
+     * Soft save: solution/labour rules only for monitored categories.
+     *
      * @param array<string, mixed> $extraPost
      */
     private static function validateMonitoredTicketInterventionForSave(Ticket $ticket, array $extraPost = []): bool
     {
-        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        $catId = self::resolveTicketCategoryId($ticket, $extraPost);
         if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
             return true;
         }
@@ -363,11 +369,13 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
+     * Solve / add solution: solution/labour mandatory only for monitored categories.
+     *
      * @param array<string, mixed> $extraPost
      */
     private static function validateMonitoredTicketIntervention(Ticket $ticket, array $extraPost = []): bool
     {
-        $catId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+        $catId = self::resolveTicketCategoryId($ticket, $extraPost);
         if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
             return true;
         }
@@ -380,6 +388,36 @@ class PluginAuchanequipmentFormhook
         );
 
         return PluginAuchanequipmentTicketintervention::validatePostForClosure($post) !== false;
+    }
+
+    /**
+     * Resolution type mandatory on solve / add solution for every category (central only).
+     *
+     * @param array<string, mixed> $extraPost
+     */
+    private static function validateResolutionTypeForClosure(Ticket $ticket, array $extraPost = []): bool
+    {
+        $postData = self::collectInterventionRequestData(null, $extraPost);
+
+        $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
+            (int) $ticket->getID(),
+            $postData
+        );
+
+        return PluginAuchanequipmentTicketintervention::validateResolutionTypeForClosure($post) !== false;
+    }
+
+    /**
+     * @param array<string, mixed> $extraPost
+     */
+    private static function resolveTicketCategoryId(Ticket $ticket, array $extraPost = []): int
+    {
+        return (int) (
+            $extraPost['itilcategories_id']
+            ?? $ticket->input['itilcategories_id']
+            ?? $ticket->fields['itilcategories_id']
+            ?? 0
+        );
     }
 
     /**

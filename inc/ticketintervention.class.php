@@ -13,6 +13,21 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     {
         global $DB;
 
+        $resolutionTable = PluginAuchanequipmentResolutiontype::getTable();
+        if (!$DB->tableExists($resolutionTable)) {
+            $DB->doQuery(
+                "CREATE TABLE IF NOT EXISTS `$resolutionTable` (
+                    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                    `name` VARCHAR(255) NOT NULL DEFAULT '',
+                    `comment` TEXT DEFAULT NULL,
+                    `date_creation` TIMESTAMP NULL DEFAULT NULL,
+                    `date_mod` TIMESTAMP NULL DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `name` (`name`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
+        }
+
         $table = self::getTable();
         if (!$DB->tableExists($table)) {
             return;
@@ -20,6 +35,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         if ($DB->fieldExists($table, 'solution_type')) {
             $DB->doQuery("ALTER TABLE `$table` MODIFY `solution_type` VARCHAR(255) DEFAULT NULL");
+        }
+        if (!$DB->fieldExists($table, 'resolution_type')) {
+            $DB->doQuery(
+                "ALTER TABLE `$table` ADD `resolution_type` VARCHAR(255) DEFAULT NULL AFTER `tickets_id`"
+            );
         }
     }
 
@@ -170,6 +190,9 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
      */
     public static function hasMeaningfulInterventionData(array $post): bool
     {
+        if ((int) ($post[PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
         if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) > 0) {
             return true;
         }
@@ -214,6 +237,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     public static function mergeMeaningfulPostOverrides(array $base, array $post): array
     {
         $dropdownKeys = [
+            PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
@@ -272,9 +296,15 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             return false;
         }
 
+        $resolutionId = (int) ($post[PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME] ?? 0);
         $solutionId = (int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0);
         $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
         $warrantyId = (int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0);
+
+        $resolutionType = PluginAuchanequipmentFormui::resolveResolutionTypeNameFromId($resolutionId);
+        if ($resolutionType === '' && $existing !== []) {
+            $resolutionType = (string) ($existing['resolution_type'] ?? '');
+        }
 
         $solutionType = PluginAuchanequipmentFormui::resolveSolutionTypeNameFromId($solutionId);
         if ($solutionType === '' && $existing !== []) {
@@ -306,6 +336,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         $data = [
             'tickets_id'          => $ticketsId,
+            'resolution_type'     => $resolutionType,
             'solution_type'       => $solutionType,
             'labour_type'         => $labourType,
             'parts_supplier'      => array_key_exists('auchan_parts_supplier', $post)
@@ -370,6 +401,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         $get = static fn(string $k): string => isset($row[$k]) ? (string) $row[$k] : '';
 
         $post = [];
+
+        $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
+        if ($resolutionId > 0) {
+            $post[PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME] = $resolutionId;
+        }
 
         $solutionId = PluginAuchanequipmentFormui::resolveSolutionTypeIdFromStored($get('solution_type'));
         if ($solutionId > 0) {
@@ -467,32 +503,99 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
+     * Soft save: intervention (solution/labour) rules when that data is present.
+     * Resolution type is never required on a normal Save.
+     *
      * @return array<string, mixed>|false
      */
     public static function validatePostForSave(array $post)
     {
         $post = self::normalizeInterventionPost($post);
-        if (!self::hasMeaningfulInterventionData($post)) {
+        if (!self::hasMeaningfulSolutionLabourData($post)) {
             return $post;
         }
 
-        return self::validateInterventionRequiredFields($post);
+        return self::validateSolutionLabourRequiredFields($post);
     }
 
     /**
+     * Solve / add solution for monitored categories: solution type + labour rules.
+     *
      * @return array<string, mixed>|false
      */
     public static function validatePostForClosure(array $post)
     {
         $post = self::normalizeInterventionPost($post);
 
-        return self::validateInterventionRequiredFields($post);
+        return self::validateSolutionLabourRequiredFields($post);
+    }
+
+    /**
+     * Resolution type mandatory only when solving or adding a solution (all categories).
+     *
+     * @return array<string, mixed>|false
+     */
+    public static function validateResolutionTypeForClosure(array $post)
+    {
+        $post = self::normalizeInterventionPost($post);
+        if ((int) ($post[PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
+            Session::addMessageAfterRedirect(
+                __('Resolution type is mandatory when adding a solution or closing the ticket.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+
+            return false;
+        }
+
+        return $post;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     */
+    public static function hasMeaningfulSolutionLabourData(array $post): bool
+    {
+        if ((int) ($post[PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+        if ((int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+        if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) > 0) {
+            return true;
+        }
+
+        foreach ([
+            'auchan_parts_supplier',
+            'auchan_parts_product_code',
+            'auchan_partner_name',
+            'auchan_partner_invoice_no',
+        ] as $key) {
+            if (trim((string) ($post[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        foreach ([
+            'auchan_labour_cost',
+            'auchan_labour_hours',
+            'auchan_partner_cost',
+            'auchan_travel_cost',
+            'auchan_travel_distance_km',
+        ] as $key) {
+            if (self::isNumericFieldFilled($post[$key] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
      * @return array<string, mixed>|false
      */
-    private static function validateInterventionRequiredFields(array $post)
+    private static function validateSolutionLabourRequiredFields(array $post)
     {
         $errors = [];
 
@@ -545,6 +648,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         }
 
         foreach ([
+            PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::SOLUTIONTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
             PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
@@ -557,7 +661,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         return false;
     }
 
-    public static function showOnTicketForm(Ticket $ticket, bool $canedit): void
+    public static function showOnTicketForm(Ticket $ticket, bool $canedit, bool $showIntervention = true): void
     {
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
@@ -569,6 +673,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $totalCost = self::computeTotal($row);
         }
 
+        $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
         $solutionId = PluginAuchanequipmentFormui::resolveSolutionTypeIdFromStored($get('solution_type'));
         $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
             PluginAuchanequipmentLabourtype::class,
@@ -591,6 +696,16 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
 
         PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
+
+        $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Resolution type', 'auchanequipment'),
+            $resolution['html'],
+            ['mandatory' => true, 'field_id' => $resolution['field_id']]
+        );
+
+        $interventionHidden = $showIntervention ? '' : ' style="display:none;"';
+        echo '<div id="auchan-ticket-intervention-scope" class="w-100"' . $interventionHidden . '>';
 
         $solution = PluginAuchanequipmentFormui::renderNativeSolutionTypeDropdown($solutionId, $canedit);
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
@@ -748,6 +863,8 @@ JS
                 ['id' => 'auchan_total_cost', 'readonly' => true]
             )
         );
+
+        echo '</div>'; // #auchan-ticket-intervention-scope
 
         PluginAuchanequipmentFormui::closeFieldsContainer();
         echo '</div>';

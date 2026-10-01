@@ -151,6 +151,7 @@ return [
     'Service card export failed. See plugin_auchanequipment.log for details.' => 'Exportul fișei service a eșuat. Consultați plugin_auchanequipment.log pentru detalii.',
     'Service card settings saved.' => 'Setările fișei service au fost salvate.',
     'Skipped' => 'Ignorate',
+    'Resolution type is mandatory when adding a solution or closing the ticket.' => 'Tipul de rezolvare este obligatoriu.',
     'Solution type is mandatory when adding a solution or closing the ticket.' => 'Tipul soluției este obligatoriu.',
     'Solved' => 'Rezolvat',
     'Status' => 'Stare',
@@ -197,6 +198,11 @@ return [
         0 => 'Fișă service',
         1 => 'Fișe service',
         2 => 'Fișe service',
+    ],
+    'Resolution type' => [
+        0 => 'Tip de rezolvare',
+        1 => 'Tipuri de rezolvare',
+        2 => 'Tipuri de rezolvare',
     ],
     'Solution type' => [
         0 => 'Tip soluție',

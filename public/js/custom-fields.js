@@ -122,13 +122,16 @@ function ticketCategorySelect() {
 }
 
 function applyAuchanTicketScopeVisibility() {
-    const scope = document.getElementById('auchan-ticket-scope');
-    if (!scope) {
+    const interventionScope = document.getElementById('auchan-ticket-intervention-scope');
+    if (!interventionScope) {
         return;
     }
     const select = ticketCategorySelect();
     const catId = select ? select.value : '';
-    scope.style.display = isMonitoredTicketCategory(catId) ? '' : 'none';
+    // No monitored categories configured => keep intervention hidden.
+    const cfg = window.AUCHAN_TICKET_FORM;
+    const hasMonitored = cfg && Array.isArray(cfg.monitoredIds) && cfg.monitoredIds.length > 0;
+    interventionScope.style.display = (hasMonitored && isMonitoredTicketCategory(catId)) ? '' : 'none';
 }
 
 function getItilPropertiesForm($trigger) {
