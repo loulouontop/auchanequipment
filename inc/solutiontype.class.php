@@ -6,7 +6,7 @@ class PluginAuchanequipmentSolutiontype extends CommonDropdown
 
     public static function getTypeName($nb = 0): string
     {
-        return _n('Solution type', 'Solution types', $nb, 'auchanequipment');
+        return _n('Resolution type', 'Resolution types', $nb, 'auchanequipment');
     }
 
     public static function getTable($classname = null): string
