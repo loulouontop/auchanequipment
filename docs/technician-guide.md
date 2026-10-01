@@ -76,27 +76,28 @@ For **non-monitored** categories: no serial block from this plugin.
 
 ## 4. Ticket intervention block
 
-Shown when the ticket **category** is monitored.
+Shown **after ticket creation**, on the **central** (technician) interface only — not on GLPI Forms or helpdesk.
 
 Separator: `--- Reserved for technician ---`.
 
 ### 4.1 Fields overview
 
-| Field | Notes |
-|-------|--------|
-| **Solution type** | Repair, replacement, inspection, other |
-| **Labour type** | **Internal** or **External** |
-| **Covered by warranty** | Yes / No |
+| Field | When shown | Notes |
+|-------|------------|--------|
+| **Resolution type** | **All categories** | Plugin dropdown (Tip de rezolvare); mandatory only when solving or adding a solution |
+| **Solution type** | Plugin-selected (monitored) categories | Native GLPI solution types |
+| **Labour type** | Monitored categories | **Internal** or **External** |
+| **Covered by warranty** | Monitored categories | Yes / No |
+| **Total cost** | Monitored categories | Computed, read-only — used on the **service card** |
 
-**Internal labour:** supplier, product code, cost, hours (hourly rate calculated).
+**Internal labour** (monitored): supplier, product code, cost, hours (hourly rate calculated).
 
-**External labour:** partner name, invoice, partner cost, travel cost, distance.
-
-**Total cost:** computed, read-only — used on the **service card**.
+**External labour** (monitored): partner name, invoice, partner cost, travel cost, distance.
 
 ### 4.2 Closing a ticket
 
-Fill mandatory intervention fields before **closed/solved**.
+- **All categories:** fill **Resolution type** before solve / add solution.
+- **Monitored categories:** also complete Solution type and labour / cost fields.
 
 ---
 

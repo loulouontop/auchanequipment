@@ -26,6 +26,7 @@ function plugin_auchanequipment_bootstrap(): void
         'farcsvconfig',
         'position',
         'solutiontype',
+        'resolutiontype',
         'labourtype',
         'warrantyanswer',
         'dropdownseed',
@@ -181,6 +182,7 @@ function plugin_init_auchanequipment(): void
     Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');
     Plugin::registerClass('PluginAuchanequipmentLabourtype');
     Plugin::registerClass('PluginAuchanequipmentWarrantyanswer');
+    Plugin::registerClass('PluginAuchanequipmentResolutiontype');
 
     $PLUGIN_HOOKS['pre_item_form']['auchanequipment'] = [
         'PluginAuchanequipmentFormhook',

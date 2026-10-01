@@ -145,6 +145,7 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | | `date_creation`, `date_mod` | timestamp | Audit |
 | `glpi_plugin_auchanequipment_ticketinterventions` | `id` | int | Primary key |
 | | `tickets_id` | int | FK → `glpi_tickets.id` (unique) |
+| | `resolution_type` | varchar(255) | Plugin resolution type **name** (all categories) |
 | | `solution_type` | varchar(255) | Native GLPI solution type **name** (from `glpi_solutiontypes`) |
 | | `labour_type` | varchar(20) | `internal` or `external` |
 | | `parts_supplier` | varchar(190) | Supplier |
@@ -283,9 +284,10 @@ sequenceDiagram
 
 ## 6. Ticket intervention
 
-- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator`.
-- Visibility: monitored category + SN monitoring enabled.
-- Closure: `Ticketintervention::validatePostForClosure` in `preTicketUpdate`.
+- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator` (existing tickets, central UI).
+- **Resolution type:** all categories; plugin dropdown; mandatory only on solve / add solution (not forms/helpdesk).
+- **Solution type / labour / costs:** `#auchan-ticket-intervention-scope`, only for plugin-monitored categories (toggled by JS on category change).
+- Closure: resolution always; solution/labour only when monitored.
 
 ---
 

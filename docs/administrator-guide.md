@@ -144,7 +144,8 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | Dropdown | Purpose |
 |----------|---------|
 | **Position** | Asset position in store |
-| **Solution type** | Ticket intervention |
+| **Resolution type** | Ticket intervention — all categories (central UI; mandatory on solve / add solution) |
+| **Solution type** | Ticket intervention — plugin-selected (monitored) categories |
 | **Labour type** | `internal` / `external` |
 | **Warranty answer** | Yes / No for covered by warranty |
 
@@ -194,6 +195,7 @@ Opening `sncheck.php` without `?sn=` returns `{"ok":false,"reason":"empty"}` —
 | `glpi_plugin_auchanequipment_sncategories` | Monitored categories |
 | `glpi_plugin_auchanequipment_categorymanagers` | Category → manager |
 | `glpi_plugin_auchanequipment_positions` | Positions |
+| `glpi_plugin_auchanequipment_resolutiontypes` | Resolution types |
 | `glpi_plugin_auchanequipment_solutiontypes` | Solution types |
 | `glpi_plugin_auchanequipment_labourtypes` | Labour types |
 | `glpi_plugin_auchanequipment_warrantyanswers` | Warranty yes/no |

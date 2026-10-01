@@ -8,6 +8,7 @@ class PluginAuchanequipmentFormui
 {
     public const POSITION_FIELD_NAME         = 'auchan_position_id';
     public const SOLUTIONTYPE_FIELD_NAME     = 'auchan_solutiontypes_id';
+    public const RESOLUTIONTYPE_FIELD_NAME   = 'auchan_resolutiontypes_id';
     public const LABOURTYPE_FIELD_NAME       = 'auchan_labourtypes_id';
     public const WARRANTYANSWER_FIELD_NAME   = 'auchan_warrantyanswers_id';
 
@@ -111,15 +112,44 @@ class PluginAuchanequipmentFormui
     }
 
     /**
-     * Technician intervention block is shown only on existing tickets (not on create).
+     * Resolution type: existing tickets in central (technician) UI — all categories.
+     * Never on create, helpdesk, or GLPI Forms.
+     */
+    public static function shouldShowTicketResolutionBlock(Ticket $item): bool
+    {
+        if (Session::getCurrentInterface() !== 'central') {
+            return false;
+        }
+        if ($item->isNewItem() || (int) $item->getID() <= 0) {
+            return false;
+        }
+
+        return self::canAccessTicketForm($item);
+    }
+
+    /**
+     * Technician intervention block (solution type, labour, costs) — monitored categories only,
+     * on existing tickets (not on create).
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
     {
+        if (Session::getCurrentInterface() !== 'central') {
+            return false;
+        }
         if ($item->isNewItem() || (int) $item->getID() <= 0) {
             return false;
         }
 
         return self::shouldShowTicketForm($item);
+    }
+
+    /**
+     * Resolution type mandatory rules apply only in the central technician UI.
+     */
+    public static function shouldEnforceResolutionTypeRules(): bool
+    {
+        return (bool) Session::getLoginUserID()
+            && Session::getCurrentInterface() === 'central';
     }
 
     public static function normalizeDateToYmd(string $date): ?string
@@ -521,6 +551,60 @@ class PluginAuchanequipmentFormui
         }
 
         return self::renderManagedDropdown($class, self::SOLUTIONTYPE_FIELD_NAME, $valueId, $canedit);
+    }
+
+    /**
+     * Plugin Resolution type dropdown (native GLPI Dropdown::show UI).
+     *
+     * @return array{html: string, field_id: string}
+     */
+    public static function renderResolutionTypeDropdown(int $valueId, bool $canedit): array
+    {
+        return self::renderManagedDropdown(
+            PluginAuchanequipmentResolutiontype::class,
+            self::RESOLUTIONTYPE_FIELD_NAME,
+            $valueId,
+            $canedit
+        );
+    }
+
+    public static function resolveResolutionTypeNameFromId(int $id): string
+    {
+        global $DB;
+
+        if ($id <= 0 || !$DB->tableExists(PluginAuchanequipmentResolutiontype::getTable())) {
+            return '';
+        }
+
+        foreach ($DB->request([
+            'FROM'  => PluginAuchanequipmentResolutiontype::getTable(),
+            'WHERE' => ['id' => $id],
+            'LIMIT' => 1,
+        ]) as $row) {
+            return trim((string) ($row['name'] ?? ''));
+        }
+
+        return '';
+    }
+
+    public static function resolveResolutionTypeIdFromStored(string $stored): int
+    {
+        global $DB;
+
+        $stored = trim($stored);
+        if ($stored === '' || !$DB->tableExists(PluginAuchanequipmentResolutiontype::getTable())) {
+            return 0;
+        }
+
+        foreach ($DB->request([
+            'FROM'  => PluginAuchanequipmentResolutiontype::getTable(),
+            'WHERE' => ['name' => $stored],
+            'LIMIT' => 1,
+        ]) as $row) {
+            return (int) $row['id'];
+        }
+
+        return 0;
     }
 
     /** @return array<int, string> id => labour code (internal|external) */

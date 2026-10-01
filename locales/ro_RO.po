@@ -419,6 +419,10 @@ msgid "Skipped"
 msgstr "Ignorate"
 
 msgid ""
+"Resolution type is mandatory when adding a solution or closing the ticket."
+msgstr "Tipul de rezolvare este obligatoriu."
+
+msgid ""
 "Solution type is mandatory when adding a solution or closing the ticket."
 msgstr "Tipul soluției este obligatoriu."
 
@@ -551,6 +555,12 @@ msgid_plural "Service cards"
 msgstr[0] "Fișă service"
 msgstr[1] "Fișe service"
 msgstr[2] "Fișe service"
+
+msgid "Resolution type"
+msgid_plural "Resolution types"
+msgstr[0] "Tip de rezolvare"
+msgstr[1] "Tipuri de rezolvare"
+msgstr[2] "Tipuri de rezolvare"
 
 msgid "Solution type"
 msgid_plural "Solution types"

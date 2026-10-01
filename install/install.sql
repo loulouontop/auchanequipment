@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_solutiontypes` (
     KEY `name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_resolutiontypes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `name` VARCHAR(255) NOT NULL DEFAULT '',
+    `comment` TEXT DEFAULT NULL,
+    `date_creation` TIMESTAMP NULL DEFAULT NULL,
+    `date_mod` TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    KEY `name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_labourtypes` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(255) NOT NULL DEFAULT '',
@@ -96,6 +106,7 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_computerfields` (
 CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_ticketinterventions` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
+    `resolution_type` VARCHAR(255) DEFAULT NULL,
     `solution_type` VARCHAR(255) DEFAULT NULL,
     `labour_type` VARCHAR(20) NOT NULL DEFAULT '',
     `parts_supplier` VARCHAR(190) DEFAULT NULL,
