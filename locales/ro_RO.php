@@ -74,7 +74,7 @@ return [
     'External partner cost is mandatory when adding a solution or closing the ticket.' => 'Costul partenerului extern este obligatoriu atunci când se adaugă tipul soluției sau se închide tichetul.',
     'FAR CSV field mappings saved.' => 'Mapările câmpurilor FAR CSV au fost salvate.',
     'FAR CSV import' => 'Import FAR CSV',
-    'GLPI resolution types are not available.' => 'Tipurile de rezolvare GLPI nu sunt disponibile.',
+    'GLPI solution types are not available.' => 'Tipurile de soluție GLPI nu sunt disponibile.',
     'Generate document' => 'Generați document',
     'Generated documents' => 'Documente generate',
     'Hourly rate' => 'Tarif orar',
@@ -151,7 +151,6 @@ return [
     'Service card export failed. See plugin_auchanequipment.log for details.' => 'Exportul fișei service a eșuat. Consultați plugin_auchanequipment.log pentru detalii.',
     'Service card settings saved.' => 'Setările fișei service au fost salvate.',
     'Skipped' => 'Ignorate',
-    'Resolution type is mandatory when adding a solution or closing the ticket.' => 'Tipul de rezolvare este obligatoriu.',
     'Solution type is mandatory when adding a solution or closing the ticket.' => 'Tipul soluției este obligatoriu.',
     'Solved' => 'Rezolvat',
     'Status' => 'Stare',
@@ -198,11 +197,6 @@ return [
         0 => 'Fișă service',
         1 => 'Fișe service',
         2 => 'Fișe service',
-    ],
-    'Resolution type' => [
-        0 => 'Tip de rezolvare',
-        1 => 'Tipuri de rezolvare',
-        2 => 'Tipuri de rezolvare',
     ],
     'Solution type' => [
         0 => 'Tip soluție',

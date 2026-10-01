@@ -111,40 +111,15 @@ class PluginAuchanequipmentFormui
     }
 
     /**
-     * Technician separator + resolution type: existing tickets, central UI only
-     * (all categories — not limited to plugin monitored list).
+     * Technician intervention block is shown only on existing tickets (not on create).
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
     {
-        if (Session::getCurrentInterface() !== 'central') {
-            return false;
-        }
         if ($item->isNewItem() || (int) $item->getID() <= 0) {
             return false;
         }
 
-        return self::canAccessTicketForm($item);
-    }
-
-    /**
-     * Labour type, costs and total: only for ITIL categories selected in plugin config.
-     */
-    public static function shouldShowTicketLabourBlock(Ticket $item): bool
-    {
-        if (!self::shouldShowTicketTechnicianBlock($item)) {
-            return false;
-        }
-
         return self::shouldShowTicketForm($item);
-    }
-
-    /**
-     * Backend mandatory rules for intervention / resolution type apply only in central UI.
-     */
-    public static function shouldEnforceTicketInterventionRules(): bool
-    {
-        return (bool) Session::getLoginUserID()
-            && Session::getCurrentInterface() === 'central';
     }
 
     public static function normalizeDateToYmd(string $date): ?string
@@ -539,7 +514,7 @@ class PluginAuchanequipmentFormui
         if ($class === '') {
             return [
                 'html'     => '<p class="text-warning mb-0">'
-                    . __('GLPI resolution types are not available.', 'auchanequipment')
+                    . __('GLPI solution types are not available.', 'auchanequipment')
                     . '</p>',
                 'field_id' => '',
             ];

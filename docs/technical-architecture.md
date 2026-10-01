@@ -4,7 +4,7 @@ For developers maintaining the plugin. Functional behaviour is in the [User](use
 
 **Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (`ticket-sn.js`, `form-sn.js`, `custom-fields.js`).
 
-**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.0.3**).
+**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.0.12**).
 
 ---
 
@@ -145,7 +145,7 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | | `date_creation`, `date_mod` | timestamp | Audit |
 | `glpi_plugin_auchanequipment_ticketinterventions` | `id` | int | Primary key |
 | | `tickets_id` | int | FK → `glpi_tickets.id` (unique) |
-| | `solution_type` | varchar(255) | Native GLPI solution type **name** (resolution type dropdown; from `glpi_solutiontypes`) |
+| | `solution_type` | varchar(255) | Native GLPI solution type **name** (from `glpi_solutiontypes`) |
 | | `labour_type` | varchar(20) | `internal` or `external` |
 | | `parts_supplier` | varchar(190) | Supplier |
 | | `parts_product_code` | varchar(120) | Product code |
@@ -170,7 +170,7 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | `glpi_computers` | `id`, `serial`, `locations_id`, `states_id`, … | SN lookup target |
 | `glpi_locations` | `id`, `name`, `completename` | Ticket / asset location |
 | `glpi_states` | `id`, `name` | Asset state (Under Repair / In Service) |
-| `glpi_solutiontypes` | `id`, `name` | Native resolution types (ticket intervention dropdown) |
+| `glpi_solutiontypes` | `id`, `name` | Native solution types (ticket intervention dropdown) |
 | `glpi_itilcategories` | `id`, `name` | Ticket category |
 
 ---
@@ -283,10 +283,9 @@ sequenceDiagram
 
 ## 6. Ticket intervention
 
-- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator` (existing tickets, central UI).
-- **Resolution type:** all categories; mandatory only on solve / add solution.
-- **Labour / costs / total:** `#auchan-ticket-labour-scope`, only for plugin-monitored categories (toggled by JS on category change).
-- Closure: `Ticketintervention::validatePostForClosure` — resolution always; labour only when monitored.
+- Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator`.
+- Visibility: monitored category + SN monitoring enabled.
+- Closure: `Ticketintervention::validatePostForClosure` in `preTicketUpdate`.
 
 ---
 

@@ -122,13 +122,13 @@ function ticketCategorySelect() {
 }
 
 function applyAuchanTicketScopeVisibility() {
-    const labourScope = document.getElementById('auchan-ticket-labour-scope');
-    if (!labourScope) {
+    const scope = document.getElementById('auchan-ticket-scope');
+    if (!scope) {
         return;
     }
     const select = ticketCategorySelect();
     const catId = select ? select.value : '';
-    labourScope.style.display = isMonitoredTicketCategory(catId) ? '' : 'none';
+    scope.style.display = isMonitoredTicketCategory(catId) ? '' : 'none';
 }
 
 function getItilPropertiesForm($trigger) {

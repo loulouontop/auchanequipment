@@ -8,7 +8,7 @@ For **GLPI administrators**: installation, plugin configuration, CSV import, int
 | Technicians | [Technician guide](technician-guide.md) |
 | Developers | [Technical architecture](technical-architecture.md) |
 
-**Version:** 2.0.3 · **GLPI:** 11.0.0 - 11.9.x · **PHP:** 8.1+
+**Version:** 2.0.12 · **GLPI:** 11.0.0 - 11.9.x · **PHP:** 8.1+
 
 ---
 
@@ -144,8 +144,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | Dropdown | Purpose |
 |----------|---------|
 | **Position** | Asset position in store |
-| **Resolution type** | Ticket intervention — all categories (central UI; mandatory on solve / add solution) |
-| **Labour type / costs** | Ticket intervention — plugin-selected (monitored) categories only |
+| **Solution type** | Ticket intervention |
 | **Labour type** | `internal` / `external` |
 | **Warranty answer** | Yes / No for covered by warranty |
 
@@ -237,7 +236,7 @@ Opening `sncheck.php` without `?sn=` returns `{"ok":false,"reason":"empty"}` —
 
 Handover checklist:
 
-- [ ] Plugin **2.0.3** enabled on GLPI 11
+- [ ] Plugin **2.0.12** enabled on GLPI 11
 - [ ] Asset deployment diagnostics — all HTTP **200**
 - [ ] Monitored categories configured
 - [ ] SN Check works on standard ticket + GLPI Forms
