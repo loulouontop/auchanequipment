@@ -42,6 +42,9 @@ class PluginAuchanequipmentFormhook
 
         $showResolution = PluginAuchanequipmentFormui::shouldShowTicketResolutionBlock($item);
         $showIntervention = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
+        if (!$showResolution && !$showIntervention) {
+            return;
+        }
 
         self::$ticketFormRendered = true;
 
@@ -49,9 +52,8 @@ class PluginAuchanequipmentFormhook
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
         $incidentType = (int) Ticket::INCIDENT_TYPE;
 
-        PluginAuchanequipmentTickethook::renderTechnicianSeparator();
-
         echo '<div id="auchan-ticket-scope" class="w-100" data-auchan-monitored-categories="1">';
+        PluginAuchanequipmentTickethook::renderTechnicianSeparator();
         PluginAuchanequipmentTicketintervention::showOnTicketForm(
             $item,
             $canedit,

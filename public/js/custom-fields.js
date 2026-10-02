@@ -133,6 +133,7 @@ function ticketTypeSelect() {
 }
 
 function applyAuchanTicketScopeVisibility() {
+    const ticketScope = document.getElementById('auchan-ticket-scope');
     const resolutionScope = document.getElementById('auchan-ticket-resolution-scope');
     const interventionScope = document.getElementById('auchan-ticket-intervention-scope');
     const typeSelect = ticketTypeSelect();
@@ -144,7 +145,11 @@ function applyAuchanTicketScopeVisibility() {
     const cfg = window.AUCHAN_TICKET_FORM;
     const hasMonitored = cfg && Array.isArray(cfg.monitoredIds) && cfg.monitoredIds.length > 0;
     const showIntervention = hasMonitored && isMonitoredTicketCategory(catId);
+    const showAny = showResolution || showIntervention;
 
+    if (ticketScope) {
+        ticketScope.style.display = showAny ? '' : 'none';
+    }
     if (resolutionScope) {
         resolutionScope.style.display = showResolution ? '' : 'none';
     }

@@ -531,7 +531,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
-     * Resolution type mandatory only when solving or adding a solution (all categories).
+     * Resolution type mandatory only when solving or adding a solution (Incident tickets).
      *
      * @return array<string, mixed>|false
      */
