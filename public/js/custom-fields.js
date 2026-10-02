@@ -117,21 +117,40 @@ function isMonitoredTicketCategory(catId) {
     }).indexOf(id) !== -1;
 }
 
+function isIncidentTicketType(typeValue) {
+    const cfg = window.AUCHAN_TICKET_FORM;
+    const incidentType = cfg && cfg.incidentType !== undefined ? parseInt(cfg.incidentType, 10) : 1;
+    const type = parseInt(typeValue, 10);
+    return type === incidentType;
+}
+
 function ticketCategorySelect() {
     return document.querySelector('select[name="itilcategories_id"]');
 }
 
+function ticketTypeSelect() {
+    return document.querySelector('select[name="type"]');
+}
+
 function applyAuchanTicketScopeVisibility() {
+    const resolutionScope = document.getElementById('auchan-ticket-resolution-scope');
     const interventionScope = document.getElementById('auchan-ticket-intervention-scope');
-    if (!interventionScope) {
-        return;
-    }
-    const select = ticketCategorySelect();
-    const catId = select ? select.value : '';
-    // No monitored categories configured => keep intervention hidden.
+    const typeSelect = ticketTypeSelect();
+    const catSelect = ticketCategorySelect();
+    const typeValue = typeSelect ? typeSelect.value : '';
+    const catId = catSelect ? catSelect.value : '';
+
+    const showResolution = isIncidentTicketType(typeValue);
     const cfg = window.AUCHAN_TICKET_FORM;
     const hasMonitored = cfg && Array.isArray(cfg.monitoredIds) && cfg.monitoredIds.length > 0;
-    interventionScope.style.display = (hasMonitored && isMonitoredTicketCategory(catId)) ? '' : 'none';
+    const showIntervention = hasMonitored && isMonitoredTicketCategory(catId);
+
+    if (resolutionScope) {
+        resolutionScope.style.display = showResolution ? '' : 'none';
+    }
+    if (interventionScope) {
+        interventionScope.style.display = showIntervention ? '' : 'none';
+    }
 }
 
 function getItilPropertiesForm($trigger) {
@@ -554,6 +573,14 @@ $(document).on(
 $(document).on(
     'change select2:select select2:clear select2:unselect',
     'select[name="itilcategories_id"]',
+    function () {
+        applyAuchanTicketScopeVisibility();
+    }
+);
+
+$(document).on(
+    'change select2:select select2:clear select2:unselect',
+    'select[name="type"]',
     function () {
         applyAuchanTicketScopeVisibility();
     }

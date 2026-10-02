@@ -661,8 +661,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         return false;
     }
 
-    public static function showOnTicketForm(Ticket $ticket, bool $canedit, bool $showIntervention = true): void
-    {
+    public static function showOnTicketForm(
+        Ticket $ticket,
+        bool $canedit,
+        bool $showIntervention = true,
+        bool $showResolution = true
+    ): void {
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
         $getNumeric = static fn(string $k): string => self::formatInterventionNumericForFormDisplay($row, $k);
@@ -697,12 +701,15 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
         PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
 
+        $resolutionHidden = $showResolution ? '' : ' style="display:none;"';
+        echo '<div id="auchan-ticket-resolution-scope" class="w-100"' . $resolutionHidden . '>';
         $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Resolution type', 'auchanequipment'),
             $resolution['html'],
             ['mandatory' => true, 'field_id' => $resolution['field_id']]
         );
+        echo '</div>'; // #auchan-ticket-resolution-scope
 
         $interventionHidden = $showIntervention ? '' : ' style="display:none;"';
         echo '<div id="auchan-ticket-intervention-scope" class="w-100"' . $interventionHidden . '>';

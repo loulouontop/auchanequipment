@@ -36,26 +36,34 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        $showResolution = PluginAuchanequipmentFormui::shouldShowTicketResolutionBlock($item);
-        $showIntervention = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
-        if (!$showResolution && !$showIntervention) {
+        if (!PluginAuchanequipmentFormui::shouldShowTicketPluginBlock($item)) {
             return;
         }
+
+        $showResolution = PluginAuchanequipmentFormui::shouldShowTicketResolutionBlock($item);
+        $showIntervention = PluginAuchanequipmentFormui::shouldShowTicketTechnicianBlock($item);
 
         self::$ticketFormRendered = true;
 
         $canedit = $item->canEdit($item->fields['id'] ?? -1);
         $monitoredIds = PluginAuchanequipmentSncategory::getMonitoredCategoryIds();
+        $incidentType = (int) Ticket::INCIDENT_TYPE;
 
         PluginAuchanequipmentTickethook::renderTechnicianSeparator();
 
         echo '<div id="auchan-ticket-scope" class="w-100" data-auchan-monitored-categories="1">';
-        PluginAuchanequipmentTicketintervention::showOnTicketForm($item, $canedit, $showIntervention);
+        PluginAuchanequipmentTicketintervention::showOnTicketForm(
+            $item,
+            $canedit,
+            $showIntervention,
+            $showResolution
+        );
         echo '</div>';
 
         echo Html::scriptBlock(
             'window.AUCHAN_TICKET_FORM = ' . json_encode([
                 'monitoredIds' => $monitoredIds,
+                'incidentType' => $incidentType,
             ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';'
         );
     }
@@ -391,12 +399,16 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
-     * Resolution type mandatory on solve / add solution for every category (central only).
+     * Resolution type mandatory on solve / add solution for Incident tickets only (central).
      *
      * @param array<string, mixed> $extraPost
      */
     private static function validateResolutionTypeForClosure(Ticket $ticket, array $extraPost = []): bool
     {
+        if (!self::isIncidentTicketForValidation($ticket, $extraPost)) {
+            return true;
+        }
+
         $postData = self::collectInterventionRequestData(null, $extraPost);
 
         $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
@@ -405,6 +417,21 @@ class PluginAuchanequipmentFormhook
         );
 
         return PluginAuchanequipmentTicketintervention::validateResolutionTypeForClosure($post) !== false;
+    }
+
+    /**
+     * @param array<string, mixed> $extraPost
+     */
+    private static function isIncidentTicketForValidation(Ticket $ticket, array $extraPost = []): bool
+    {
+        $type = (int) (
+            $extraPost['type']
+            ?? $ticket->input['type']
+            ?? $ticket->fields['type']
+            ?? 0
+        );
+
+        return $type === (int) Ticket::INCIDENT_TYPE;
     }
 
     /**
