@@ -84,7 +84,7 @@ Separator: `--- Reserved for technician ---`.
 
 | Field | When shown | Notes |
 |-------|------------|--------|
-| **Resolution type** | **All categories** | Plugin dropdown (Tip de rezolvare); mandatory only when solving or adding a solution |
+| **Resolution type** | **Incident** tickets only (all categories) | Plugin dropdown (Tip de rezolvare); mandatory only when solving or adding a solution |
 | **Solution type** | Plugin-selected (monitored) categories | Native GLPI solution types |
 | **Labour type** | Monitored categories | **Internal** or **External** |
 | **Covered by warranty** | Monitored categories | Yes / No |
@@ -96,7 +96,8 @@ Separator: `--- Reserved for technician ---`.
 
 ### 4.2 Closing a ticket
 
-- **All categories:** fill **Resolution type** before solve / add solution.
+- **All Incident tickets:** fill **Resolution type** before solve / add solution.
+- **Request tickets:** Resolution type is not shown and not required.
 - **Monitored categories:** also complete Solution type and labour / cost fields.
 
 ---

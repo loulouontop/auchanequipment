@@ -76,6 +76,29 @@ class PluginAuchanequipmentFormui
     }
 
     /**
+     * GLPI ticket type: Incident (1) or Request/Demand (2).
+     */
+    public static function getTicketType(Ticket $item): int
+    {
+        $type = (int) ($item->fields['type'] ?? 0);
+        if ($type > 0) {
+            return $type;
+        }
+
+        $input = $item->input ?? [];
+        if (is_array($input) && isset($input['type'])) {
+            return (int) $input['type'];
+        }
+
+        return (int) ($_POST['type'] ?? $_REQUEST['type'] ?? 0);
+    }
+
+    public static function isIncidentTicket(Ticket $item): bool
+    {
+        return self::getTicketType($item) === (int) Ticket::INCIDENT_TYPE;
+    }
+
+    /**
      * Ticket intervention fields apply only to ITIL categories selected in plugin config (SN check list).
      */
     public static function shouldShowTicketForm(Ticket $item): bool
@@ -112,10 +135,9 @@ class PluginAuchanequipmentFormui
     }
 
     /**
-     * Resolution type: existing tickets in central (technician) UI — all categories.
-     * Never on create, helpdesk, or GLPI Forms.
+     * Plugin ticket block container (separator + fields): existing tickets, central UI.
      */
-    public static function shouldShowTicketResolutionBlock(Ticket $item): bool
+    public static function shouldShowTicketPluginBlock(Ticket $item): bool
     {
         if (Session::getCurrentInterface() !== 'central') {
             return false;
@@ -128,15 +150,25 @@ class PluginAuchanequipmentFormui
     }
 
     /**
+     * Resolution type: Incident tickets only (all categories).
+     * Never on create, helpdesk, GLPI Forms, or Request tickets.
+     */
+    public static function shouldShowTicketResolutionBlock(Ticket $item): bool
+    {
+        if (!self::shouldShowTicketPluginBlock($item)) {
+            return false;
+        }
+
+        return self::isIncidentTicket($item);
+    }
+
+    /**
      * Technician intervention block (solution type, labour, costs) — monitored categories only,
      * on existing tickets (not on create).
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
     {
-        if (Session::getCurrentInterface() !== 'central') {
-            return false;
-        }
-        if ($item->isNewItem() || (int) $item->getID() <= 0) {
+        if (!self::shouldShowTicketPluginBlock($item)) {
             return false;
         }
 
