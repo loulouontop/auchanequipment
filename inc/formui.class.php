@@ -195,8 +195,14 @@ class PluginAuchanequipmentFormui
         }
 
         $formats = ['Y-m-d', 'd-m-Y', 'd/m/Y', 'm/d/Y'];
-        if (class_exists('Toolbox') && method_exists('Toolbox', 'getDateFormat')) {
-            $glpiFormat = (string) Toolbox::getDateFormat();
+        if (class_exists('Toolbox') && method_exists('Toolbox', 'jsDateFormat')) {
+            $glpiFormat = (string) Toolbox::jsDateFormat();
+            if ($glpiFormat !== '') {
+                array_unshift($formats, $glpiFormat);
+            }
+        } elseif (class_exists('Toolbox') && method_exists('Toolbox', 'getDateFormat')) {
+            // GLPI requires the type argument ('js' returns parseable PHP date tokens).
+            $glpiFormat = (string) Toolbox::getDateFormat('js');
             if ($glpiFormat !== '') {
                 array_unshift($formats, $glpiFormat);
             }
