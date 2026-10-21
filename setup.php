@@ -139,10 +139,6 @@ function plugin_auchanequipment_register_asset_hooks(): void
     Plugin::registerClass('PluginAuchanequipmentServicecard', [
         'addtabon' => PluginAuchanequipmentComputerfield::getSupportedItemtypes(),
     ]);
-    // Low weight = earlier among registered tabs (GLPI default is 500).
-    foreach (PluginAuchanequipmentComputerfield::getSupportedItemtypes() as $itemtype) {
-        CommonGLPI::registerStandardTab($itemtype, PluginAuchanequipmentServicecard::class, 1);
-    }
 }
 
 function plugin_init_auchanequipment(): void
