@@ -599,52 +599,129 @@ $(document).on(
     }
 );
 
+function isAuchanServiceCardTabLink(link) {
+    if (!link) {
+        return false;
+    }
+    const haystack = [
+        link.getAttribute('data-glpi-ajax-content') || '',
+        link.getAttribute('href') || '',
+        link.getAttribute('data-bs-target') || '',
+        link.getAttribute('aria-label') || '',
+        link.innerHTML || '',
+    ].join(' ');
+    return /PluginAuchanequipmentServicecard/i.test(haystack)
+        || (/ti-file-type-pdf/i.test(haystack)
+            && /Service card|Fișă service|Fisa service|Fișa service/i.test(haystack));
+}
+
+function isAuchanMainTabLink(link) {
+    if (!link) {
+        return false;
+    }
+    const haystack = [
+        link.getAttribute('data-glpi-ajax-content') || '',
+        link.getAttribute('href') || '',
+        link.getAttribute('data-bs-target') || '',
+    ].join(' ');
+    // Computer$main, Printer$main, etc. (also URL-encoded $ -> %24)
+    return /(?:\$|%24)main(?:&|$|")/i.test(haystack)
+        || /_glpi_tab=[^&"']*(?:\$|%24)main/i.test(haystack)
+        || /forcetab=[^&"']*(?:\$|%24)main/i.test(haystack);
+}
+
 function moveAuchanServiceCardTabToTop() {
-    const nav = document.querySelector(
-        '.card-tabs .nav-tabs, .nav.nav-tabs, [role="tablist"].nav-tabs'
-    );
-    if (!nav) {
-        return;
-    }
-
-    const items = Array.from(nav.querySelectorAll(':scope > .nav-item, :scope > li'));
-    if (items.length < 2) {
-        return;
-    }
-
-    const serviceItem = items.find((item) => {
-        const link = item.querySelector('a, button, [data-bs-toggle="tab"]');
-        if (!link) {
-            return false;
+    const navs = document.querySelectorAll('.card-tabs ul.nav-tabs[role="tablist"], ul.nav.nav-tabs[role="tablist"]');
+    navs.forEach((nav) => {
+        const links = Array.from(nav.querySelectorAll('a.nav-link, button.nav-link'));
+        if (links.length < 2) {
+            return;
         }
-        const haystack = [
-            link.textContent || '',
-            link.getAttribute('href') || '',
-            link.getAttribute('data-bs-target') || '',
-            link.id || '',
-        ].join(' ');
-        return /PluginAuchanequipmentServicecard|auchanequipmentservicecard/i.test(haystack);
+
+        const serviceLink = links.find(isAuchanServiceCardTabLink);
+        if (!serviceLink) {
+            return;
+        }
+
+        const serviceItem = serviceLink.closest('.nav-item, li');
+        if (!serviceItem || serviceItem.parentElement !== nav) {
+            return;
+        }
+
+        const mainLink = links.find(isAuchanMainTabLink) || links[0];
+        const mainItem = mainLink ? mainLink.closest('.nav-item, li') : nav.firstElementChild;
+        if (!mainItem || mainItem.parentElement !== nav) {
+            return;
+        }
+
+        if (serviceItem === mainItem.nextElementSibling) {
+            return;
+        }
+
+        mainItem.after(serviceItem);
+
+        // Keep the mobile <select> option order in sync with the nav.
+        const select = document.getElementById(nav.id + '-select');
+        if (select && select.tagName === 'SELECT') {
+            const items = Array.from(nav.querySelectorAll(':scope > .nav-item, :scope > li'));
+            const orderedLabels = items.map((item) => {
+                const a = item.querySelector('a.nav-link, button.nav-link');
+                return (a && (a.getAttribute('aria-label') || a.textContent) || '').trim();
+            }).filter(Boolean);
+            if (orderedLabels.length === select.options.length) {
+                Array.from(select.options).forEach((opt, idx) => {
+                    if (orderedLabels[idx]) {
+                        opt.textContent = orderedLabels[idx];
+                    }
+                });
+            }
+        }
     });
+}
 
-    if (!serviceItem) {
-        return;
+function scheduleAuchanServiceCardTabMove() {
+    moveAuchanServiceCardTabToTop();
+    window.requestAnimationFrame(moveAuchanServiceCardTabToTop);
+    [50, 200, 500, 1000].forEach((ms) => {
+        window.setTimeout(moveAuchanServiceCardTabToTop, ms);
+    });
+}
+
+window.moveAuchanServiceCardTabToTop = moveAuchanServiceCardTabToTop;
+window.scheduleAuchanServiceCardTabMove = scheduleAuchanServiceCardTabMove;
+
+if (!window.__auchanServiceCardTabObserver) {
+    let observerTimer = null;
+    window.__auchanServiceCardTabObserver = new MutationObserver(() => {
+        if (observerTimer) {
+            window.clearTimeout(observerTimer);
+        }
+        observerTimer = window.setTimeout(moveAuchanServiceCardTabToTop, 30);
+    });
+    const startObserver = () => {
+        const root = document.querySelector('.card-tabs') || document.body;
+        if (!root) {
+            return;
+        }
+        window.__auchanServiceCardTabObserver.observe(root, {
+            childList: true,
+            subtree: true,
+        });
+    };
+    if (document.body) {
+        startObserver();
+    } else {
+        document.addEventListener('DOMContentLoaded', startObserver);
     }
-
-    const mainItem = items[0];
-    if (serviceItem === mainItem || serviceItem === mainItem.nextElementSibling) {
-        return;
-    }
-
-    mainItem.after(serviceItem);
 }
 
 $(function () {
     bindAuchanCustomFieldsSubmit();
     initAuchanCustomFields();
-    moveAuchanServiceCardTabToTop();
+    scheduleAuchanServiceCardTabMove();
 });
 
 $(document).ajaxComplete(function () {
     initAuchanCustomFields();
-    moveAuchanServiceCardTabToTop();
+    scheduleAuchanServiceCardTabMove();
 });

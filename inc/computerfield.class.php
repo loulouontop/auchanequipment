@@ -521,6 +521,26 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
         );
 
         PluginAuchanequipmentFormui::closeFieldsContainer();
+
+        // Ensure Service card tab sits directly under Main (GLPI appends plugin tabs at the end).
+        echo Html::scriptBlock(<<<'JS'
+(function () {
+    function move() {
+        if (typeof window.moveAuchanServiceCardTabToTop === 'function') {
+            window.moveAuchanServiceCardTabToTop();
+            return;
+        }
+        if (typeof window.scheduleAuchanServiceCardTabMove === 'function') {
+            window.scheduleAuchanServiceCardTabMove();
+        }
+    }
+    move();
+    setTimeout(move, 0);
+    setTimeout(move, 100);
+    setTimeout(move, 400);
+})();
+JS
+        );
     }
 
     /** @deprecated Use showOnAssetForm() */
