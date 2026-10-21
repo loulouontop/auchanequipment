@@ -179,8 +179,27 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
-msgid "Import"
-msgstr "Import"
+msgid "Importă"
+msgstr "Importă"
+
+msgid "Afișați tot"
+msgstr "Afișați tot"
+
+msgid "Afișați doar bifate"
+msgstr "Afișați doar bifate"
+
+msgid "Afișați doar nebifate"
+msgstr "Afișați doar nebifate"
+
+msgid "Căutați o categorie"
+msgstr "Căutați o categorie"
+
+msgid ""
+"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
+"de serie apare când este selectată o categorie monitorizată."
+msgstr ""
+"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
+"de serie apare când este selectată o categorie monitorizată."
 
 msgid ""
 "Import finished. Created: %1$d, updated: %2$d, skipped: %3$d. New models: "
