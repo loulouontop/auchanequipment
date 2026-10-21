@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.5');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.7');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -139,10 +139,6 @@ function plugin_auchanequipment_register_asset_hooks(): void
     Plugin::registerClass('PluginAuchanequipmentServicecard', [
         'addtabon' => PluginAuchanequipmentComputerfield::getSupportedItemtypes(),
     ]);
-    // Low weight = earlier among registered tabs (GLPI default is 500).
-    foreach (PluginAuchanequipmentComputerfield::getSupportedItemtypes() as $itemtype) {
-        CommonGLPI::registerStandardTab($itemtype, PluginAuchanequipmentServicecard::class, 1);
-    }
 }
 
 function plugin_init_auchanequipment(): void
