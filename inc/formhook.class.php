@@ -344,7 +344,7 @@ class PluginAuchanequipmentFormhook
             return;
         }
 
-        // Resolution type is saved for all categories; solution/labour only when posted.
+        // Resolution type is saved for all categories; labour/costs only when posted.
         if (PluginAuchanequipmentTicketintervention::saveForTicket($id, $post)) {
             PluginAuchanequipmentPluginlog::info(
                 sprintf('Ticket intervention saved for ticket #%d.', $id)

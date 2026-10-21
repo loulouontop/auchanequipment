@@ -7,7 +7,6 @@
 class PluginAuchanequipmentFormui
 {
     public const POSITION_FIELD_NAME         = 'auchan_position_id';
-    public const SOLUTIONTYPE_FIELD_NAME     = 'auchan_solutiontypes_id';
     public const RESOLUTIONTYPE_FIELD_NAME   = 'auchan_resolutiontypes_id';
     public const LABOURTYPE_FIELD_NAME       = 'auchan_labourtypes_id';
     public const WARRANTYANSWER_FIELD_NAME   = 'auchan_warrantyanswers_id';
@@ -163,7 +162,7 @@ class PluginAuchanequipmentFormui
     }
 
     /**
-     * Technician intervention block (solution type, labour, costs) — monitored categories only,
+     * Technician intervention block (labour, costs) — monitored categories only,
      * on existing tickets (not on create).
      */
     public static function shouldShowTicketTechnicianBlock(Ticket $item): bool
@@ -472,123 +471,6 @@ class PluginAuchanequipmentFormui
             return trim((string) ($row['comment'] ?? ''));
         }
         return '';
-    }
-
-    public static function getNativeSolutionTypeClass(): string
-    {
-        return class_exists('SolutionType', false) ? 'SolutionType' : '';
-    }
-
-    public static function resolveSolutionTypeNameFromId(int $id): string
-    {
-        $class = self::getNativeSolutionTypeClass();
-        if ($id <= 0 || $class === '') {
-            return '';
-        }
-
-        $item = new $class();
-        if (!$item->getFromDB($id)) {
-            return '';
-        }
-
-        return trim((string) ($item->fields['name'] ?? ''));
-    }
-
-    public static function resolveSolutionTypeIdFromStored(string $stored): int
-    {
-        $stored = trim($stored);
-        if ($stored === '') {
-            return 0;
-        }
-
-        $nativeId = self::lookupNativeSolutionTypeId($stored);
-        if ($nativeId > 0) {
-            return $nativeId;
-        }
-
-        if (!class_exists('PluginAuchanequipmentSolutiontype', false)) {
-            return 0;
-        }
-
-        $legacyId = self::resolveDropdownIdByComment(PluginAuchanequipmentSolutiontype::class, $stored);
-        if ($legacyId <= 0) {
-            return 0;
-        }
-
-        global $DB;
-        if (!$DB->tableExists(PluginAuchanequipmentSolutiontype::getTable())) {
-            return 0;
-        }
-
-        foreach ($DB->request([
-            'FROM'  => PluginAuchanequipmentSolutiontype::getTable(),
-            'WHERE' => ['id' => $legacyId],
-            'LIMIT' => 1,
-        ]) as $row) {
-            $legacyName = trim((string) ($row['name'] ?? ''));
-            if ($legacyName === '' || $legacyName === $stored) {
-                return 0;
-            }
-
-            return self::lookupNativeSolutionTypeId($legacyName);
-        }
-
-        return 0;
-    }
-
-    private static function lookupNativeSolutionTypeId(string $value): int
-    {
-        $value = trim($value);
-        if ($value === '') {
-            return 0;
-        }
-
-        $class = self::getNativeSolutionTypeClass();
-        if ($class === '') {
-            return 0;
-        }
-
-        global $DB;
-        $table = $class::getTable();
-        if (!$DB->tableExists($table)) {
-            return 0;
-        }
-
-        foreach ($DB->request([
-            'FROM'  => $table,
-            'WHERE' => ['name' => $value],
-            'LIMIT' => 1,
-        ]) as $row) {
-            return (int) $row['id'];
-        }
-
-        foreach ($DB->request([
-            'FROM'  => $table,
-            'WHERE' => ['comment' => $value],
-            'LIMIT' => 1,
-        ]) as $row) {
-            return (int) $row['id'];
-        }
-
-        return 0;
-    }
-
-    /**
-     * @return array{html: string, field_id: string}
-     */
-    public static function renderNativeSolutionTypeDropdown(int $valueId, bool $canedit): array
-    {
-        $class = self::getNativeSolutionTypeClass();
-        if ($class === '') {
-            return [
-                'html'     => '<p class="text-warning mb-0">'
-                    . __('GLPI solution types are not available.', 'auchanequipment')
-                    . '</p>',
-                'field_id' => '',
-            ];
-        }
-
-        return self::renderManagedDropdown($class, self::SOLUTIONTYPE_FIELD_NAME, $valueId, $canedit);
     }
 
     /**

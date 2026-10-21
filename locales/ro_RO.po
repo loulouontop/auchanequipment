@@ -146,24 +146,17 @@ msgstr "Echipament"
 msgid "External labour"
 msgstr "Service extern"
 
-msgid "External partner cost"
+msgid "Cost partener extern"
 msgstr "Cost partener extern"
 
-msgid ""
-"External partner cost is mandatory when adding a solution or closing the "
-"ticket."
-msgstr ""
-"Costul partenerului extern este obligatoriu atunci când se adaugă tipul "
-"soluției sau se închide tichetul."
+msgid "Costul partenerului extern este obligatoriu."
+msgstr "Costul partenerului extern este obligatoriu."
 
 msgid "FAR CSV field mappings saved."
 msgstr "Mapările câmpurilor FAR CSV au fost salvate."
 
 msgid "FAR CSV import"
 msgstr "Import FAR CSV"
-
-msgid "GLPI solution types are not available."
-msgstr "Tipurile de soluție GLPI nu sunt disponibile."
 
 msgid "Generate document"
 msgstr "Generați document"
@@ -418,13 +411,8 @@ msgstr "Setările fișei service au fost salvate."
 msgid "Skipped"
 msgstr "Ignorate"
 
-msgid ""
-"Resolution type is mandatory when adding a solution or closing the ticket."
+msgid "Tipul de rezolvare este obligatoriu."
 msgstr "Tipul de rezolvare este obligatoriu."
-
-msgid ""
-"Solution type is mandatory when adding a solution or closing the ticket."
-msgstr "Tipul soluției este obligatoriu."
 
 msgid "Solved"
 msgstr "Rezolvat"
@@ -455,7 +443,7 @@ msgstr "Tichete asociate acestui computer"
 msgid "Title"
 msgstr "Titlu"
 
-msgid "Total cost"
+msgid "Cost total"
 msgstr "Cost total"
 
 msgid "Total repair cost"
@@ -556,17 +544,11 @@ msgstr[0] "Fișă service"
 msgstr[1] "Fișe service"
 msgstr[2] "Fișe service"
 
-msgid "Resolution type"
-msgid_plural "Resolution types"
+msgid "Tip de rezolvare"
+msgid_plural "Tipuri de rezolvare"
 msgstr[0] "Tip de rezolvare"
 msgstr[1] "Tipuri de rezolvare"
 msgstr[2] "Tipuri de rezolvare"
-
-msgid "Solution type"
-msgid_plural "Solution types"
-msgstr[0] "Tip soluție"
-msgstr[1] "Tipuri soluție"
-msgstr[2] "Tipuri soluție"
 
 msgid "Warranty answer"
 msgid_plural "Warranty answers"
