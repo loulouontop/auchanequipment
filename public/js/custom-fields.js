@@ -599,11 +599,52 @@ $(document).on(
     }
 );
 
+function moveAuchanServiceCardTabToTop() {
+    const nav = document.querySelector(
+        '.card-tabs .nav-tabs, .nav.nav-tabs, [role="tablist"].nav-tabs'
+    );
+    if (!nav) {
+        return;
+    }
+
+    const items = Array.from(nav.querySelectorAll(':scope > .nav-item, :scope > li'));
+    if (items.length < 2) {
+        return;
+    }
+
+    const serviceItem = items.find((item) => {
+        const link = item.querySelector('a, button, [data-bs-toggle="tab"]');
+        if (!link) {
+            return false;
+        }
+        const haystack = [
+            link.textContent || '',
+            link.getAttribute('href') || '',
+            link.getAttribute('data-bs-target') || '',
+            link.id || '',
+        ].join(' ');
+        return /PluginAuchanequipmentServicecard|auchanequipmentservicecard/i.test(haystack);
+    });
+
+    if (!serviceItem) {
+        return;
+    }
+
+    const mainItem = items[0];
+    if (serviceItem === mainItem || serviceItem === mainItem.nextElementSibling) {
+        return;
+    }
+
+    mainItem.after(serviceItem);
+}
+
 $(function () {
     bindAuchanCustomFieldsSubmit();
     initAuchanCustomFields();
+    moveAuchanServiceCardTabToTop();
 });
 
 $(document).ajaxComplete(function () {
     initAuchanCustomFields();
+    moveAuchanServiceCardTabToTop();
 });

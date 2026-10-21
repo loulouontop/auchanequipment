@@ -146,24 +146,17 @@ msgstr "Echipament"
 msgid "External labour"
 msgstr "Service extern"
 
-msgid "External partner cost"
+msgid "Cost partener extern"
 msgstr "Cost partener extern"
 
-msgid ""
-"External partner cost is mandatory when adding a solution or closing the "
-"ticket."
-msgstr ""
-"Costul partenerului extern este obligatoriu atunci când se adaugă tipul "
-"soluției sau se închide tichetul."
+msgid "Costul partenerului extern este obligatoriu."
+msgstr "Costul partenerului extern este obligatoriu."
 
 msgid "FAR CSV field mappings saved."
 msgstr "Mapările câmpurilor FAR CSV au fost salvate."
 
 msgid "FAR CSV import"
 msgstr "Import FAR CSV"
-
-msgid "GLPI solution types are not available."
-msgstr "Tipurile de soluție GLPI nu sunt disponibile."
 
 msgid "Generate document"
 msgstr "Generați document"
@@ -186,8 +179,27 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
-msgid "Import"
-msgstr "Import"
+msgid "Importă"
+msgstr "Importă"
+
+msgid "Afișați tot"
+msgstr "Afișați tot"
+
+msgid "Afișați doar bifate"
+msgstr "Afișați doar bifate"
+
+msgid "Afișați doar nebifate"
+msgstr "Afișați doar nebifate"
+
+msgid "Căutați o categorie"
+msgstr "Căutați o categorie"
+
+msgid ""
+"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
+"de serie apare când este selectată o categorie monitorizată."
+msgstr ""
+"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
+"de serie apare când este selectată o categorie monitorizată."
 
 msgid ""
 "Import finished. Created: %1$d, updated: %2$d, skipped: %3$d. New models: "
@@ -418,13 +430,8 @@ msgstr "Setările fișei service au fost salvate."
 msgid "Skipped"
 msgstr "Ignorate"
 
-msgid ""
-"Resolution type is mandatory when adding a solution or closing the ticket."
+msgid "Tipul de rezolvare este obligatoriu."
 msgstr "Tipul de rezolvare este obligatoriu."
-
-msgid ""
-"Solution type is mandatory when adding a solution or closing the ticket."
-msgstr "Tipul soluției este obligatoriu."
 
 msgid "Solved"
 msgstr "Rezolvat"
@@ -455,7 +462,7 @@ msgstr "Tichete asociate acestui computer"
 msgid "Title"
 msgstr "Titlu"
 
-msgid "Total cost"
+msgid "Cost total"
 msgstr "Cost total"
 
 msgid "Total repair cost"
@@ -556,17 +563,11 @@ msgstr[0] "Fișă service"
 msgstr[1] "Fișe service"
 msgstr[2] "Fișe service"
 
-msgid "Resolution type"
-msgid_plural "Resolution types"
+msgid "Tip de rezolvare"
+msgid_plural "Tipuri de rezolvare"
 msgstr[0] "Tip de rezolvare"
 msgstr[1] "Tipuri de rezolvare"
 msgstr[2] "Tipuri de rezolvare"
-
-msgid "Solution type"
-msgid_plural "Solution types"
-msgstr[0] "Tip soluție"
-msgstr[1] "Tipuri soluție"
-msgstr[2] "Tipuri soluție"
 
 msgid "Warranty answer"
 msgid_plural "Warranty answers"

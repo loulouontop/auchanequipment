@@ -25,7 +25,6 @@ function plugin_auchanequipment_bootstrap(): void
         'entityhelper',
         'farcsvconfig',
         'position',
-        'solutiontype',
         'resolutiontype',
         'labourtype',
         'warrantyanswer',
@@ -62,7 +61,7 @@ function plugin_auchanequipment_bootstrap(): void
  */
 function plugin_auchanequipment_load_dropdownseed(): bool
 {
-    foreach (['solutiontype', 'labourtype', 'warrantyanswer', 'dropdownseed'] as $file) {
+    foreach (['labourtype', 'warrantyanswer', 'dropdownseed'] as $file) {
         $path = __DIR__ . '/inc/' . $file . '.class.php';
         if (!is_file($path)) {
             return false;
@@ -140,6 +139,10 @@ function plugin_auchanequipment_register_asset_hooks(): void
     Plugin::registerClass('PluginAuchanequipmentServicecard', [
         'addtabon' => PluginAuchanequipmentComputerfield::getSupportedItemtypes(),
     ]);
+    // Low weight = earlier among registered tabs (GLPI default is 500).
+    foreach (PluginAuchanequipmentComputerfield::getSupportedItemtypes() as $itemtype) {
+        CommonGLPI::registerStandardTab($itemtype, PluginAuchanequipmentServicecard::class, 1);
+    }
 }
 
 function plugin_init_auchanequipment(): void
@@ -157,13 +160,13 @@ function plugin_init_auchanequipment(): void
 
     if ((!$DB->tableExists('glpi_plugin_auchanequipment_computerfields')
             || !$DB->tableExists('glpi_plugin_auchanequipment_positions')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_solutiontypes')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_resolutiontypes')
             || !$DB->tableExists('glpi_plugin_auchanequipment_sncategories')
             || !$DB->tableExists('glpi_plugin_auchanequipment_categorymanagers')
             || !$DB->tableExists('glpi_plugin_auchanequipment_pluginconfig'))
         && is_readable(__DIR__ . '/install/install.sql')) {
         plugin_auchanequipment_install();
-    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_solutiontypes')
+    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_labourtypes')
         && plugin_auchanequipment_load_dropdownseed()) {
         PluginAuchanequipmentDropdownseed::seedDefaults();
     }

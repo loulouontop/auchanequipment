@@ -428,8 +428,6 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
 
             $select[] = $interventionTable . '.total_cost';
 
-            $select[] = $interventionTable . '.solution_type';
-
             $select[] = $interventionTable . '.covered_by_warranty';
 
         }
@@ -541,8 +539,6 @@ class PluginAuchanequipmentServicecard extends CommonDBTM
                     : '',
 
                 'total_cost'          => (float) ($row['total_cost'] ?? 0),
-
-                'solution_type'       => (string) ($row['solution_type'] ?? ''),
 
                 'covered_by_warranty' => (int) ($row['covered_by_warranty'] ?? 0),
 
