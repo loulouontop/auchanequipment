@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: auchanequipment\n"
-"POT-Creation-Date: 2026-06-23 11:19+0000\n"
-"PO-Revision-Date: 2026-06-23 11:19+0000\n"
+"POT-Creation-Date: 2026-10-30 09:51+0000\n"
+"PO-Revision-Date: 2026-10-30 09:51+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -40,8 +40,17 @@ msgstr "Entitate activă"
 msgid "Add mapping"
 msgstr "Adăugați mapare"
 
+msgid "Asset URLs vs disk"
+msgstr "URL-uri resurse vs disc"
+
+msgid "Asset deployment diagnostics"
+msgstr "Diagnostic deploy resurse"
+
 msgid "Asset field"
 msgstr "Câmp activ"
+
+msgid "Asset not found."
+msgstr "Activul nu a fost găsit."
 
 msgid "Asset type"
 msgstr "Tip activ"
@@ -54,6 +63,9 @@ msgstr "Auchan Equipment"
 
 msgid "Auchan Equipment - configuration"
 msgstr "Auchan Equipment - configurare"
+
+msgid "Back to plugin configuration"
+msgstr "Înapoi la configurarea modulului"
 
 msgid "CSV column header"
 msgstr "Antet coloană CSV"
@@ -85,6 +97,9 @@ msgstr "Categorie"
 msgid "Category manager notifications saved."
 msgstr "Notificările managerului pe categorie au fost salvate."
 
+msgid "Check"
+msgstr "Verifică"
+
 msgid ""
 "Choose the GLPI asset type, map each CSV column header to an asset field, "
 "then import. Location uses two columns: store and position in store "
@@ -102,11 +117,22 @@ msgstr ""
 msgid "Comment"
 msgstr "Comentariu"
 
-msgid "Computer not found."
-msgstr "Computerul nu a fost găsit."
-
 msgid "Configuration warning"
 msgstr "Avertisment configurare"
+
+msgid ""
+"Copied legacy assets into public/. Reload this page and retest the URLs "
+"below."
+msgstr ""
+"Resursele vechi au fost copiate în public/. Reîncărcați pagina și retestați "
+"URL-urile de mai jos."
+
+msgid ""
+"Copy the entire plugin public/ folder to the server. GLPI 11 serves JS/CSS "
+"from plugins/auchanequipment/public/."
+msgstr ""
+"Copiați întreg folderul public/ al modulului pe server. GLPI 11 servește "
+"JS/CSS din plugins/auchanequipment/public/."
 
 msgid "Cost"
 msgstr "Cost"
@@ -140,16 +166,22 @@ msgid "Dropdown is not installed. Disable and enable the plugin."
 msgstr ""
 "Lista derulantă nu este instalată. Dezactivați și reactivați pluginul."
 
+msgid "Environment"
+msgstr "Mediu"
+
 msgid "Equipment"
 msgstr "Echipament"
+
+msgid "Equipment identified"
+msgstr "Echipament identificat"
 
 msgid "External labour"
 msgstr "Service extern"
 
-msgid "Cost partener extern"
+msgid "External partner cost"
 msgstr "Cost partener extern"
 
-msgid "Costul partenerului extern este obligatoriu."
+msgid "External partner cost is mandatory."
 msgstr "Costul partenerului extern este obligatoriu."
 
 msgid "FAR CSV field mappings saved."
@@ -158,11 +190,78 @@ msgstr "Mapările câmpurilor FAR CSV au fost salvate."
 msgid "FAR CSV import"
 msgstr "Import FAR CSV"
 
+msgid ""
+"Files are deployed. Asset URLs should load through PHP wrappers (*.php). All"
+" HTTP columns should be 200."
+msgstr ""
+"Fișierele sunt deploy-ate. URL-urile resurselor ar trebui să se încarce prin"
+" wrapper-e PHP (*.php). Toate coloanele HTTP ar trebui să fie 200."
+
+msgid "Files are missing under public/. Upload the full plugin package."
+msgstr "Lipsesc fișiere în public/. Încărcați pachetul complet al modulului."
+
+msgid ""
+"Files exist in old js/ or css/ folders but GLPI 11 only serves public/js and"
+" public/css. Use “Sync legacy assets” or move files manually."
+msgstr ""
+"Fișierele există în js/ sau css/ vechi, dar GLPI 11 servește doar public/js "
+"și public/css. Sincronizați sau mutați manual fișierele."
+
+msgid ""
+"Files exist on disk but HTTP returns 404. Upgrade to plugin 2.0.12+ which "
+"serves JS/CSS through PHP wrappers on restrictive servers."
+msgstr ""
+"Fișierele există pe disc, dar HTTP returnează 404. Actualizați la modulul "
+"2.0.12+ care servește JS/CSS prin wrapper-e PHP pe servere restrictive."
+
+msgid ""
+"Files were found in old js/ or css/ folders but GLPI 11 only serves "
+"public/js and public/css. Move or sync them, then open Asset deployment "
+"diagnostics."
+msgstr ""
+"Fișierele există în folderele vechi js/ sau css/, dar GLPI 11 servește doar "
+"public/js și public/css. Mutați sau sincronizați-le, apoi deschideți "
+"diagnosticul de deploy."
+
+msgid ""
+"Files were found in old js/ or css/ folders but GLPI 11 only serves "
+"public/js and public/css. Reinstall plugin 2.0.9+ or open Asset deployment "
+"diagnostics."
+msgstr ""
+"Fișierele există în folderele vechi js/ sau css/, dar GLPI 11 servește doar "
+"public/js și public/css. Reinstalați modulul 2.0.9+ sau deschideți "
+"diagnosticul de deploy."
+
+msgid ""
+"Forms and serial-number checks need the plugin public/ folder. Upload the "
+"full plugin package (including public/js and public/css) to the GLPI server,"
+" then hard-refresh the browser."
+msgstr ""
+"Formularele și verificarea SN necesită folderul public/ al modulului. "
+"Încărcați pachetul complet al modulului (inclusiv public/js și public/css) "
+"pe serverul GLPI, apoi reîmprospătați browserul."
+
+msgid ""
+"GLPI URL uses PHP wrappers (hook_path). Source files stay in public/js and "
+"public/css on disk."
+msgstr ""
+"URL-ul GLPI folosește wrapper-e PHP (hook_path). Fișierele sursă rămân în "
+"public/js și public/css pe disc."
+
+msgid "GLPI version"
+msgstr "Versiune GLPI"
+
 msgid "Generate document"
 msgstr "Generați document"
 
 msgid "Generated documents"
 msgstr "Documente generate"
+
+msgid "HTTP"
+msgstr "HTTP"
+
+msgid "Hook (URL)"
+msgstr "Hook (URL)"
 
 msgid "Hourly rate"
 msgstr "Tarif orar"
@@ -179,27 +278,8 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
-msgid "Importă"
+msgid "Import"
 msgstr "Importă"
-
-msgid "Afișați tot"
-msgstr "Afișați tot"
-
-msgid "Afișați doar bifate"
-msgstr "Afișați doar bifate"
-
-msgid "Afișați doar nebifate"
-msgstr "Afișați doar nebifate"
-
-msgid "Căutați o categorie"
-msgstr "Căutați o categorie"
-
-msgid ""
-"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
-"de serie apare când este selectată o categorie monitorizată."
-msgstr ""
-"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr "
-"de serie apare când este selectată o categorie monitorizată."
 
 msgid ""
 "Import finished. Created: %1$d, updated: %2$d, skipped: %3$d. New models: "
@@ -233,6 +313,9 @@ msgstr "Număr factură"
 msgid "Labour type is mandatory when adding a solution or closing the ticket."
 msgstr "Tipul de servisare este obligatoriu."
 
+msgid "Likely cause"
+msgstr "Cauză probabilă"
+
 msgid "Line %d: asset class unavailable, skipped."
 msgstr "Linia %d: clasa activului indisponibilă, ignorată."
 
@@ -253,6 +336,9 @@ msgstr "Linia %d: serie goală, ignorată."
 
 msgid "Line %d: not enough columns, skipped."
 msgstr "Linia %d: coloane insuficiente, ignorată."
+
+msgid "Line %d: plugin fields update failed for serial %s."
+msgstr "Linia %d: actualizarea câmpurilor plugin pentru seria %s a eșuat."
 
 msgid "Line %d: serial %s already exists on asset type %s."
 msgstr "Linia %d: seria %s există deja pentru tipul de activ %s."
@@ -299,6 +385,9 @@ msgstr "Nu"
 msgid "No categories found."
 msgstr "Nu s-au găsit categorii."
 
+msgid "No categories match your search."
+msgstr "Nicio categorie nu corespunde căutării."
+
 msgid "No data rows found in CSV (only the header row or empty lines)."
 msgstr "Nu s-au găsit rânduri de date în CSV (doar antetul sau linii goale)."
 
@@ -307,6 +396,9 @@ msgstr "Niciun mesaj pentru ultimul import."
 
 msgid "No tickets linked to this equipment."
 msgstr "Niciun tichet asociat acestui echipament."
+
+msgid "On disk"
+msgstr "Pe disc"
 
 msgid ""
 "On each computer asset, the Service card tab shows linked tickets, total "
@@ -333,6 +425,21 @@ msgstr "Nume partener"
 msgid "Please choose a CSV file."
 msgstr "Vă rugăm să alegeți un fișier CSV."
 
+msgid "Plugin PHP dir (GLPI)"
+msgstr "Director PHP modul (GLPI)"
+
+msgid "Plugin public assets are missing on the server."
+msgstr "Resursele publice ale modulului lipsesc de pe server."
+
+msgid "Plugin root (this code)"
+msgstr "Rădăcina modulului (acest cod)"
+
+msgid "Plugin root matches GLPI PHP dir"
+msgstr "Rădăcina modulului coincide cu directorul PHP GLPI"
+
+msgid "Plugin version"
+msgstr "Versiune modul"
+
 msgid "Position is mandatory."
 msgstr "Poziția este obligatorie."
 
@@ -345,6 +452,12 @@ msgstr "Problemă - %1$s (%2$s)"
 
 msgid "Product code"
 msgstr "Cod produs"
+
+msgid "Public folder"
+msgstr "Folder public"
+
+msgid "Raw JSON"
+msgstr "JSON brut"
 
 msgid "Remove row"
 msgstr "Eliminați rândul"
@@ -364,6 +477,9 @@ msgstr "Prag înlocuire (%)"
 
 msgid "Reserved for technician"
 msgstr "Rezervat pentru tehnician"
+
+msgid "Resolution type is mandatory."
+msgstr "Tipul de rezolvare este obligatoriu."
 
 msgid ""
 "SMTP is not configured in GLPI (Setup → Notifications → Email follow-ups). "
@@ -386,6 +502,9 @@ msgstr "Salvați mapările"
 msgid "Save service card settings"
 msgstr "Salvați setările fișei service"
 
+msgid "Search for a category"
+msgstr "Căutați o categorie"
+
 msgid "Serial number"
 msgstr "Număr de serie"
 
@@ -397,6 +516,9 @@ msgstr ""
 
 msgid "Serial number categories saved."
 msgstr "Categoriile pentru număr de serie au fost salvate."
+
+msgid "Serial number found."
+msgstr "Numărul de serie a fost găsit."
 
 msgid "Serial number is mandatory for this category."
 msgstr "Numărul de serie este obligatoriu pentru această categorie."
@@ -427,20 +549,39 @@ msgstr ""
 msgid "Service card settings saved."
 msgstr "Setările fișei service au fost salvate."
 
+msgid "Show all"
+msgstr "Afișați tot"
+
+msgid "Show checked only"
+msgstr "Afișați doar bifate"
+
+msgid "Show unchecked only"
+msgstr "Afișați doar nebifate"
+
 msgid "Skipped"
 msgstr "Ignorate"
 
-msgid "Tipul de rezolvare este obligatoriu."
-msgstr "Tipul de rezolvare este obligatoriu."
-
 msgid "Solved"
 msgstr "Rezolvat"
+
+msgid "Source file"
+msgstr "Fișier sursă"
 
 msgid "Status"
 msgstr "Stare"
 
 msgid "Supplier"
 msgstr "Furnizor"
+
+msgid "Test URL"
+msgstr "URL test"
+
+msgid ""
+"The same rule applies on GLPI forms (self-service): the serial number field "
+"appears when a monitored category is selected."
+msgstr ""
+"Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr"
+" de serie apare când este selectată o categorie monitorizată."
 
 msgid ""
 "The serial number (SN) does not exist in our database. If you are sure it is"
@@ -456,13 +597,13 @@ msgstr ""
 " de date de către echipa IT, veți putea deschide un tichet pentru defectul "
 "întâmpinat."
 
-msgid "Tickets linked to this computer"
-msgstr "Tichete asociate acestui computer"
+msgid "Tickets linked to this asset"
+msgstr "Tichete asociate acestui activ"
 
 msgid "Title"
 msgstr "Titlu"
 
-msgid "Cost total"
+msgid "Total cost"
 msgstr "Cost total"
 
 msgid "Total repair cost"
@@ -557,17 +698,17 @@ msgstr[0] "Poziție"
 msgstr[1] "Poziții"
 msgstr[2] "Poziții"
 
+msgid "Resolution type"
+msgid_plural "Resolution types"
+msgstr[0] "Tip de rezolvare"
+msgstr[1] "Tipuri de rezolvare"
+msgstr[2] "Tipuri de rezolvare"
+
 msgid "Service card"
 msgid_plural "Service cards"
 msgstr[0] "Fișă service"
 msgstr[1] "Fișe service"
 msgstr[2] "Fișe service"
-
-msgid "Tip de rezolvare"
-msgid_plural "Tipuri de rezolvare"
-msgstr[0] "Tip de rezolvare"
-msgstr[1] "Tipuri de rezolvare"
-msgstr[2] "Tipuri de rezolvare"
 
 msgid "Warranty answer"
 msgid_plural "Warranty answers"
