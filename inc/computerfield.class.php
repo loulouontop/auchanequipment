@@ -397,9 +397,17 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
         $obj = new self();
         if ($existing !== []) {
-            $data['id'] = (int) $existing['id'];
+            $rowId = (int) $existing['id'];
+            $data['id'] = $rowId;
+            if ($obj->update($data)) {
+                return true;
+            }
 
-            return (bool) $obj->update($data);
+            // CommonDBTM::update() can return false on no-op / rights edge cases.
+            // Import and form saves still need the mapped values written.
+            unset($data['id']);
+
+            return (bool) $DB->update(self::getTable(), $data, ['id' => $rowId]);
         }
 
         return (bool) $obj->add($data);

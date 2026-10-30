@@ -405,26 +405,42 @@ class PluginAuchanequipmentFarCsvImport
         if ($found) {
             $input['id'] = $asset->getID();
             $assetId     = (int) $asset->getID();
-            if ($asset->update($input)) {
-                $out['updated']++;
-            } else {
+            // GLPI returns false when native fields are unchanged (no-op), not only on hard failure.
+            // Plugin fields (acquisition date/price, warranty, position) must still be saved.
+            $nativeUpdated = (bool) $asset->update($input);
+            if (!$nativeUpdated && $asset->input === false) {
                 $out['skipped']++;
                 $out['errors'][] = sprintf(__('Line %d: update failed for serial %s.', 'auchanequipment'), $line, $serial);
 
                 return;
             }
+
+            if ($pluginPost !== [] && $assetId > 0) {
+                if (!PluginAuchanequipmentComputerfield::saveForAsset($assetType, $assetId, $pluginPost)) {
+                    $out['skipped']++;
+                    $out['errors'][] = sprintf(
+                        __('Line %d: plugin fields update failed for serial %s.', 'auchanequipment'),
+                        $line,
+                        $serial
+                    );
+
+                    return;
+                }
+            }
+
+            $out['updated']++;
         } elseif ($newId = $asset->add($input)) {
             $assetId = (int) $newId;
             $out['created']++;
+
+            if ($pluginPost !== [] && $assetId > 0) {
+                PluginAuchanequipmentComputerfield::saveForAsset($assetType, $assetId, $pluginPost);
+            }
         } else {
             $out['skipped']++;
             $out['errors'][] = sprintf(__('Line %d: create failed for serial %s.', 'auchanequipment'), $line, $serial);
 
             return;
-        }
-
-        if ($pluginPost !== [] && $assetId > 0) {
-            PluginAuchanequipmentComputerfield::saveForAsset($assetType, $assetId, $pluginPost);
         }
     }
 

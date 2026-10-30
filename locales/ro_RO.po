@@ -260,6 +260,9 @@ msgstr "Linia %d: seria %s există deja pentru tipul de activ %s."
 msgid "Line %d: unsupported asset type, skipped."
 msgstr "Linia %d: tip de activ neacceptat, ignorat."
 
+msgid "Line %d: plugin fields update failed for serial %s."
+msgstr "Linia %d: actualizarea câmpurilor plugin pentru seria %s a eșuat."
+
 msgid "Line %d: update failed for serial %s."
 msgstr "Linia %d: actualizarea pentru seria %s a eșuat."
 

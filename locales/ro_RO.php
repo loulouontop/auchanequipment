@@ -97,6 +97,7 @@ return [
     'Line %d: not enough columns, skipped.' => 'Linia %d: coloane insuficiente, ignorată.',
     'Line %d: serial %s already exists on asset type %s.' => 'Linia %d: seria %s există deja pentru tipul de activ %s.',
     'Line %d: unsupported asset type, skipped.' => 'Linia %d: tip de activ neacceptat, ignorat.',
+    'Line %d: plugin fields update failed for serial %s.' => 'Linia %d: actualizarea câmpurilor plugin pentru seria %s a eșuat.',
     'Line %d: update failed for serial %s.' => 'Linia %d: actualizarea pentru seria %s a eșuat.',
     'Location' => 'Locație',
     'MTBF (Mean Time Between Failures)' => 'MTBF (timp mediu între defecțiuni)',
