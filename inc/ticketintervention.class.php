@@ -508,7 +508,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         $post = self::normalizeInterventionPost($post);
         if ((int) ($post[PluginAuchanequipmentFormui::RESOLUTIONTYPE_FIELD_NAME] ?? 0) <= 0) {
             Session::addMessageAfterRedirect(
-                __('Tipul de rezolvare este obligatoriu.', 'auchanequipment'),
+                __('Resolution type is mandatory.', 'auchanequipment'),
                 false,
                 ERROR
             );
@@ -581,7 +581,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
                 }
             } elseif ($labourType === 'external') {
                 if (!self::isNumericFieldFilled($post['auchan_partner_cost'] ?? '')) {
-                    $errors[] = __('Costul partenerului extern este obligatoriu.', 'auchanequipment');
+                    $errors[] = __('External partner cost is mandatory.', 'auchanequipment');
                 }
                 if ((int) ($post[PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME] ?? 0) <= 0) {
                     $errors[] = __('Covered by warranty is mandatory when adding a solution or closing the ticket.', 'auchanequipment');
@@ -664,7 +664,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         echo '<div id="auchan-ticket-resolution-scope" class="w-100"' . $resolutionHidden . '>';
         $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Tip de rezolvare', 'auchanequipment'),
+            __('Resolution type', 'auchanequipment'),
             $resolution['html'],
             ['mandatory' => true, 'field_id' => $resolution['field_id']]
         );
@@ -759,7 +759,7 @@ JS
         echo '<div id="auchan-labour-external" class="' . htmlescape($externalClass) . '">';
 
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Cost partener extern', 'auchanequipment'),
+            __('External partner cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_partner_cost',
                 $getNumeric('partner_cost'),
@@ -814,7 +814,7 @@ JS
         echo '</div>';
 
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Cost total', 'auchanequipment'),
+            __('Total cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
                 'auchan_total_cost',
                 self::formatNumericDisplay($totalCost > 0 ? (string) $totalCost : ''),

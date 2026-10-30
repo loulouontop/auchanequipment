@@ -217,7 +217,7 @@ class PluginAuchanequipmentServicecardpdf
         $pdf->MultiCell(
             0,
             5,
-            __('Tickets linked to this computer', 'auchanequipment') . ': ' . (int) ($card['ticket_count'] ?? 0),
+            __('Tickets linked to this asset', 'auchanequipment') . ': ' . (int) ($card['ticket_count'] ?? 0),
             0,
             'L'
         );

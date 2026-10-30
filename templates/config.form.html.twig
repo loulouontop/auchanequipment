@@ -192,20 +192,20 @@
                         <p class="small text-muted mb-2">
                             {{ __('On ticket creation, the serial number field is shown and mandatory only when the ticket category is one of the categories checked below.', 'auchanequipment') }}
                             {{ ' ' }}
-                            {{ __('Aceeași regulă se aplică și pe formularele GLPI (self-service): câmpul număr de serie apare când este selectată o categorie monitorizată.', 'auchanequipment') }}
+                            {{ __('The same rule applies on GLPI forms (self-service): the serial number field appears when a monitored category is selected.', 'auchanequipment') }}
                         </p>
                         {% if all_categories is not empty %}
                             <div class="sn-list-filters">
                                 <select id="sn_cat_filter" class="form-select">
-                                    <option value="all">{{ __('Afișați tot', 'auchanequipment') }}</option>
-                                    <option value="checked">{{ __('Afișați doar bifate', 'auchanequipment') }}</option>
-                                    <option value="unchecked">{{ __('Afișați doar nebifate', 'auchanequipment') }}</option>
+                                    <option value="all">{{ __('Show all', 'auchanequipment') }}</option>
+                                    <option value="checked">{{ __('Show checked only', 'auchanequipment') }}</option>
+                                    <option value="unchecked">{{ __('Show unchecked only', 'auchanequipment') }}</option>
                                 </select>
                                 <div class="sn-search">
                                     <input type="search"
                                            id="sn_cat_search"
                                            class="form-control"
-                                           placeholder="{{ __('Căutați o categorie', 'auchanequipment') }}"
+                                           placeholder="{{ __('Search for a category', 'auchanequipment') }}"
                                            autocomplete="off">
                                     <i class="ti ti-search" aria-hidden="true"></i>
                                 </div>
@@ -650,7 +650,7 @@
                 </button>
                 {% if can_import %}
                     <button type="submit" name="import_far" value="1" class="btn btn-primary py-1 px-3">
-                        <i class="ti ti-upload me-1"></i>{{ __('Importă', 'auchanequipment') }}
+                        <i class="ti ti-upload me-1"></i>{{ __('Import', 'auchanequipment') }}
                     </button>
                 {% endif %}
             </div>
