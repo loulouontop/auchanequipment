@@ -560,13 +560,14 @@ class PluginAuchanequipmentComputerstatus
 
     {
 
+        // Do not force on every call — request/session gating lives in setup.php.
         foreach ([self::STATE_ON_TICKET_OPEN, self::STATE_ON_TICKET_CLOSE] as $stateName) {
 
             $stateId = self::resolveStateId($stateName);
 
             if ($stateId > 0) {
 
-                self::ensureStateVisibility($stateId, true);
+                self::ensureStateVisibility($stateId, false);
 
             }
 

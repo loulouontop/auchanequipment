@@ -1,6 +1,6 @@
 # Auchan Equipment Management (GLPI 11 plugin)
 
-**Version 2.0.6** — asset extension fields, serial validation (tickets + GLPI Forms), interventions, FAR CSV import, service card, manager notifications.
+**Version 2.0.7** — asset extension fields, serial validation (tickets + GLPI Forms), interventions, FAR CSV import, service card, manager notifications.
 
 ## Requirements
 

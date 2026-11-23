@@ -11,6 +11,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
     public static function ensureSchema(): void
     {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
         global $DB;
 
         $resolutionTable = PluginAuchanequipmentResolutiontype::getTable();
@@ -289,7 +295,10 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             PluginAuchanequipmentLabourtype::class,
             $labourId
         );
-        if ($labourType === '' && $existing !== []) {
+        // If labour was posted (including empty), trust that value so a clear stays empty.
+        if (!array_key_exists(PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME, $post)
+            && $labourType === ''
+            && $existing !== []) {
             $labourType = (string) ($existing['labour_type'] ?? '');
         }
 
@@ -471,19 +480,14 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
-     * Soft save: intervention (labour) rules when that data is present.
-     * Resolution type is never required on a normal Save.
+     * Soft save: never block on labour / partner / warranty fields.
+     * Those are mandatory only when solving or adding a solution.
      *
      * @return array<string, mixed>|false
      */
     public static function validatePostForSave(array $post)
     {
-        $post = self::normalizeInterventionPost($post);
-        if (!self::hasMeaningfulSolutionLabourData($post)) {
-            return $post;
-        }
-
-        return self::validateSolutionLabourRequiredFields($post);
+        return self::normalizeInterventionPost($post);
     }
 
     /**
@@ -627,25 +631,65 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         bool $showIntervention = true,
         bool $showResolution = true
     ): void {
+        if (!$showResolution && !$showIntervention) {
+            return;
+        }
+
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
         $getNumeric = static fn(string $k): string => self::formatInterventionNumericForFormDisplay($row, $k);
 
-        $labourType = $get('labour_type', '');
+        echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
+        PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
+
+        // Only build the Resolution type Select2 when it is actually shown (Incident tickets).
+        echo '<div id="auchan-ticket-resolution-scope" class="w-100"'
+            . ($showResolution ? '' : ' style="display:none;"') . '>';
+        if ($showResolution) {
+            $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
+            $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
+            PluginAuchanequipmentFormui::renderGlpiFieldRow(
+                __('Resolution type', 'auchanequipment'),
+                $resolution['html'],
+                ['mandatory' => true, 'field_id' => $resolution['field_id']]
+            );
+        }
+        echo '</div>';
+
+        // Skip labour/cost dropdowns entirely when the category is not monitored.
+        echo '<div id="auchan-ticket-intervention-scope" class="w-100"'
+            . ($showIntervention ? '' : ' style="display:none;"') . '>';
+        if (!$showIntervention) {
+            echo '</div>';
+            PluginAuchanequipmentFormui::closeFieldsContainer();
+            echo '</div>';
+
+            return;
+        }
+
+        $labourType = trim($get('labour_type', ''));
+        if ($labourType !== 'internal' && $labourType !== 'external') {
+            $labourType = '';
+        }
         $totalCost = (float) ($row['total_cost'] ?? 0);
         if ($totalCost <= 0 && $row !== []) {
             $totalCost = self::computeTotal($row);
         }
 
-        $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
-        $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentLabourtype::class,
-            $labourType
-        );
-        $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentWarrantyanswer::class,
-            isset($row['covered_by_warranty']) ? (string) (int) $row['covered_by_warranty'] : ''
-        );
+        $labourId = $labourType !== ''
+            ? PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+                PluginAuchanequipmentLabourtype::class,
+                $labourType
+            )
+            : 0;
+        // Warranty default DB 0 must not pre-select "No"; only when external labour was chosen.
+        $warrantyId = 0;
+        if ($labourType === 'external' && $row !== [] && array_key_exists('covered_by_warranty', $row)) {
+            $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+                PluginAuchanequipmentWarrantyanswer::class,
+                (string) (int) $row['covered_by_warranty']
+            );
+        }
 
         $internalClass = 'auchan-labour-internal w-100';
         if ($labourType !== 'internal') {
@@ -656,24 +700,7 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $externalClass .= ' d-none';
         }
 
-        echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
-
-        PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
-
-        $resolutionHidden = $showResolution ? '' : ' style="display:none;"';
-        echo '<div id="auchan-ticket-resolution-scope" class="w-100"' . $resolutionHidden . '>';
-        $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
-        PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Resolution type', 'auchanequipment'),
-            $resolution['html'],
-            ['mandatory' => true, 'field_id' => $resolution['field_id']]
-        );
-        echo '</div>'; // #auchan-ticket-resolution-scope
-
-        $interventionHidden = $showIntervention ? '' : ' style="display:none;"';
-        echo '<div id="auchan-ticket-intervention-scope" class="w-100"' . $interventionHidden . '>';
-
-        $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
+        $labour = PluginAuchanequipmentFormui::renderFixedCodeDropdown(
             PluginAuchanequipmentLabourtype::class,
             PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
             $labourId,
@@ -698,6 +725,10 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             const code = window.AUCHAN_LABOUR_CODES && window.AUCHAN_LABOUR_CODES[id] ? window.AUCHAN_LABOUR_CODES[id] : '';
             $scope.find('#auchan-labour-internal').toggleClass('d-none', code !== 'internal');
             $scope.find('#auchan-labour-external').toggleClass('d-none', code !== 'external');
+            $scope.find('#auchan-total-cost-scope').toggleClass(
+                'd-none',
+                code !== 'internal' && code !== 'external'
+            );
         });
     }
     $(document).on(
@@ -799,7 +830,7 @@ JS
             )
         );
 
-        $warranty = PluginAuchanequipmentFormui::renderManagedDropdown(
+        $warranty = PluginAuchanequipmentFormui::renderFixedCodeDropdown(
             PluginAuchanequipmentWarrantyanswer::class,
             PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
             $warrantyId,
@@ -813,6 +844,12 @@ JS
 
         echo '</div>';
 
+        // Total cost only after a labour type is selected (internal or external).
+        $totalCostClass = 'auchan-total-cost w-100';
+        if ($labourType !== 'internal' && $labourType !== 'external') {
+            $totalCostClass .= ' d-none';
+        }
+        echo '<div id="auchan-total-cost-scope" class="' . htmlescape($totalCostClass) . '">';
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Total cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
@@ -822,6 +859,7 @@ JS
                 ['id' => 'auchan_total_cost', 'readonly' => true]
             )
         );
+        echo '</div>';
 
         echo '</div>'; // #auchan-ticket-intervention-scope
 

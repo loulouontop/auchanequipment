@@ -14,6 +14,10 @@ function applyAuchanLabourVisibility() {
         const code = getAuchanLabourCode($scope);
         $scope.find('#auchan-labour-internal').toggleClass('d-none', code !== 'internal');
         $scope.find('#auchan-labour-external').toggleClass('d-none', code !== 'external');
+        $scope.find('#auchan-total-cost-scope').toggleClass(
+            'd-none',
+            code !== 'internal' && code !== 'external'
+        );
     });
 }
 

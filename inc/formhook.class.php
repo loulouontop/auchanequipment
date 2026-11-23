@@ -157,11 +157,7 @@ class PluginAuchanequipmentFormhook
             return $input;
         }
         if (!self::isClosingStatus($input, $ticket)) {
-            if (!self::validateMonitoredTicketInterventionForSave($ticket, $postData)) {
-                $ticket->input = false;
-
-                return false;
-            }
+            // Normal edit/save (e.g. changing category): never require labour fields.
             self::tryPersistTicketIntervention($ticket, $postData);
 
             return $input;
@@ -354,28 +350,6 @@ class PluginAuchanequipmentFormhook
                 sprintf('Ticket intervention save failed for ticket #%d.', $id)
             );
         }
-    }
-
-    /**
-     * Soft save: solution/labour rules only for monitored categories.
-     *
-     * @param array<string, mixed> $extraPost
-     */
-    private static function validateMonitoredTicketInterventionForSave(Ticket $ticket, array $extraPost = []): bool
-    {
-        $catId = self::resolveTicketCategoryId($ticket, $extraPost);
-        if (!PluginAuchanequipmentSncategory::shouldValidateForCategory($catId)) {
-            return true;
-        }
-
-        $postData = self::collectInterventionRequestData(null, $extraPost);
-
-        $post = PluginAuchanequipmentTicketintervention::mergeSavedInterventionForValidation(
-            (int) $ticket->getID(),
-            $postData
-        );
-
-        return PluginAuchanequipmentTicketintervention::validatePostForSave($post) !== false;
     }
 
     /**

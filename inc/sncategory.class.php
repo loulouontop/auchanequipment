@@ -37,29 +37,25 @@ class PluginAuchanequipmentSncategory extends CommonDBTM
         if ($itilcategoriesId <= 0) {
             return false;
         }
-        global $DB;
-        if (!$DB->tableExists(self::getTable())) {
-            return false;
-        }
-        $iter = $DB->request([
-            'COUNT' => 'cnt',
-            'FROM'  => self::getTable(),
-            'WHERE' => ['itilcategories_id' => $itilcategoriesId],
-        ]);
-        foreach ($iter as $row) {
-            return ((int) $row['cnt']) > 0;
-        }
-        return false;
+
+        return in_array($itilcategoriesId, self::getMonitoredCategoryIds(), true);
     }
 
     /** @return int[] */
     public static function getMonitoredCategoryIds(): array
     {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+
         global $DB;
 
         $ids = [];
         if (!$DB->tableExists(self::getTable())) {
-            return $ids;
+            $cache = $ids;
+
+            return $cache;
         }
         foreach ($DB->request([
             'SELECT' => ['itilcategories_id'],
@@ -67,7 +63,9 @@ class PluginAuchanequipmentSncategory extends CommonDBTM
         ]) as $row) {
             $ids[] = (int) $row['itilcategories_id'];
         }
-        return $ids;
+        $cache = $ids;
+
+        return $cache;
     }
 
     /** @return array<int, string> id => completename */

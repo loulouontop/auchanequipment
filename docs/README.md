@@ -1,6 +1,6 @@
 # Auchan Equipment Management - documentation
 
-Plugin version **2.0.6** for GLPI **11.0+** (PHP **8.1+**).
+Plugin version **2.0.7** for GLPI **11.0+** (PHP **8.1+**).
 
 ## Guides
 

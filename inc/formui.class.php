@@ -402,7 +402,8 @@ class PluginAuchanequipmentFormui
         string $itemtype,
         string $fieldName,
         int $valueId,
-        bool $canedit
+        bool $canedit,
+        array $extraParams = []
     ): array {
         global $DB;
 
@@ -416,11 +417,12 @@ class PluginAuchanequipmentFormui
         }
 
         $rand = mt_rand();
+        // Prefer AJAX Select2 (default for CommonDropdown) so large lists stay light.
         $params = [
             'name'                => $fieldName,
             'value'               => $valueId,
             'display'             => false,
-            'comments'            => true,
+            'comments'            => (bool) ($extraParams['comments'] ?? true),
             'width'               => '100%',
             'rand'                => $rand,
             'display_emptychoice' => true,
@@ -428,8 +430,72 @@ class PluginAuchanequipmentFormui
         if (!$canedit) {
             $params['readonly'] = true;
         }
+        unset($extraParams['comments']);
+        if ($extraParams !== []) {
+            $params = array_merge($params, $extraParams);
+        }
 
         $html = (string) Dropdown::show($itemtype, $params);
+
+        return [
+            'html'     => $html,
+            'field_id' => 'dropdown_' . $fieldName . $rand,
+        ];
+    }
+
+    /**
+     * Small fixed lists (labour / warranty): plain select with forced empty default.
+     * Avoids AJAX Select2 auto-picking the first alphabetical item (e.g. External).
+     *
+     * @return array{html: string, field_id: string}
+     */
+    public static function renderFixedCodeDropdown(
+        string $itemtype,
+        string $fieldName,
+        int $valueId,
+        bool $canedit
+    ): array {
+        global $DB;
+
+        if (!$DB->tableExists($itemtype::getTable())) {
+            return [
+                'html'     => '<p class="text-warning mb-0">'
+                    . __('Dropdown is not installed. Disable and enable the plugin.', 'auchanequipment')
+                    . '</p>',
+                'field_id' => '',
+            ];
+        }
+
+        $options = [
+            '0' => Dropdown::EMPTY_VALUE,
+        ];
+        foreach ($DB->request([
+            'FROM'  => $itemtype::getTable(),
+            'ORDER' => ['name'],
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $options[(string) $id] = (string) ($row['name'] ?? '');
+        }
+
+        if ($valueId <= 0 || !isset($options[(string) $valueId])) {
+            $valueId = 0;
+        }
+
+        $rand = mt_rand();
+        $params = [
+            'value'   => $valueId,
+            'display' => false,
+            'width'   => '100%',
+            'rand'    => $rand,
+        ];
+        if (!$canedit) {
+            $params['readonly'] = true;
+        }
+
+        $html = (string) Dropdown::showFromArray($fieldName, $options, $params);
 
         return [
             'html'     => $html,
@@ -480,11 +546,13 @@ class PluginAuchanequipmentFormui
      */
     public static function renderResolutionTypeDropdown(int $valueId, bool $canedit): array
     {
+        // Large resolution-type lists: keep AJAX Select2 and skip comment widget (extra AJAX).
         return self::renderManagedDropdown(
             PluginAuchanequipmentResolutiontype::class,
             self::RESOLUTIONTYPE_FIELD_NAME,
             $valueId,
-            $canedit
+            $canedit,
+            ['comments' => false]
         );
     }
 
