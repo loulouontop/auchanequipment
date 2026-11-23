@@ -477,23 +477,14 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     }
 
     /**
-     * Soft save: intervention (labour) rules when that data is present.
-     * Resolution type is never required on a normal Save.
+     * Soft save: never block on labour / partner / warranty fields.
+     * Those are mandatory only when solving or adding a solution.
      *
      * @return array<string, mixed>|false
      */
     public static function validatePostForSave(array $post)
     {
-        $post = self::normalizeInterventionPost($post);
-
-        // Soft edit/save (category change, etc.): labour is optional.
-        // Only enforce related fields when a labour type was actually chosen.
-        $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
-        if ($labourId <= 0) {
-            return $post;
-        }
-
-        return self::validateSolutionLabourRequiredFields($post);
+        return self::normalizeInterventionPost($post);
     }
 
     /**
