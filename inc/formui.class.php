@@ -443,6 +443,66 @@ class PluginAuchanequipmentFormui
         ];
     }
 
+    /**
+     * Small fixed lists (labour / warranty): plain select with forced empty default.
+     * Avoids AJAX Select2 auto-picking the first alphabetical item (e.g. External).
+     *
+     * @return array{html: string, field_id: string}
+     */
+    public static function renderFixedCodeDropdown(
+        string $itemtype,
+        string $fieldName,
+        int $valueId,
+        bool $canedit
+    ): array {
+        global $DB;
+
+        if (!$DB->tableExists($itemtype::getTable())) {
+            return [
+                'html'     => '<p class="text-warning mb-0">'
+                    . __('Dropdown is not installed. Disable and enable the plugin.', 'auchanequipment')
+                    . '</p>',
+                'field_id' => '',
+            ];
+        }
+
+        $options = [
+            '0' => Dropdown::EMPTY_VALUE,
+        ];
+        foreach ($DB->request([
+            'FROM'  => $itemtype::getTable(),
+            'ORDER' => ['name'],
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $options[(string) $id] = (string) ($row['name'] ?? '');
+        }
+
+        if ($valueId <= 0 || !isset($options[(string) $valueId])) {
+            $valueId = 0;
+        }
+
+        $rand = mt_rand();
+        $params = [
+            'value'   => $valueId,
+            'display' => false,
+            'width'   => '100%',
+            'rand'    => $rand,
+        ];
+        if (!$canedit) {
+            $params['readonly'] = true;
+        }
+
+        $html = (string) Dropdown::showFromArray($fieldName, $options, $params);
+
+        return [
+            'html'     => $html,
+            'field_id' => 'dropdown_' . $fieldName . $rand,
+        ];
+    }
+
     public static function resolveDropdownIdByComment(string $itemtype, string $comment): int
     {
         global $DB;

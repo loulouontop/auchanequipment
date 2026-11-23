@@ -295,7 +295,10 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             PluginAuchanequipmentLabourtype::class,
             $labourId
         );
-        if ($labourType === '' && $existing !== []) {
+        // If labour was posted (including empty), trust that value so a clear stays empty.
+        if (!array_key_exists(PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME, $post)
+            && $labourType === ''
+            && $existing !== []) {
             $labourType = (string) ($existing['labour_type'] ?? '');
         }
 
@@ -664,20 +667,29 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             return;
         }
 
-        $labourType = $get('labour_type', '');
+        $labourType = trim($get('labour_type', ''));
+        if ($labourType !== 'internal' && $labourType !== 'external') {
+            $labourType = '';
+        }
         $totalCost = (float) ($row['total_cost'] ?? 0);
         if ($totalCost <= 0 && $row !== []) {
             $totalCost = self::computeTotal($row);
         }
 
-        $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentLabourtype::class,
-            $labourType
-        );
-        $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
-            PluginAuchanequipmentWarrantyanswer::class,
-            isset($row['covered_by_warranty']) ? (string) (int) $row['covered_by_warranty'] : ''
-        );
+        $labourId = $labourType !== ''
+            ? PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+                PluginAuchanequipmentLabourtype::class,
+                $labourType
+            )
+            : 0;
+        // Warranty default DB 0 must not pre-select "No"; only when external labour was chosen.
+        $warrantyId = 0;
+        if ($labourType === 'external' && $row !== [] && array_key_exists('covered_by_warranty', $row)) {
+            $warrantyId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
+                PluginAuchanequipmentWarrantyanswer::class,
+                (string) (int) $row['covered_by_warranty']
+            );
+        }
 
         $internalClass = 'auchan-labour-internal w-100';
         if ($labourType !== 'internal') {
@@ -688,12 +700,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $externalClass .= ' d-none';
         }
 
-        $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
+        $labour = PluginAuchanequipmentFormui::renderFixedCodeDropdown(
             PluginAuchanequipmentLabourtype::class,
             PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
             $labourId,
-            $canedit,
-            ['comments' => false]
+            $canedit
         );
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Labour type', 'auchanequipment'),
@@ -819,12 +830,11 @@ JS
             )
         );
 
-        $warranty = PluginAuchanequipmentFormui::renderManagedDropdown(
+        $warranty = PluginAuchanequipmentFormui::renderFixedCodeDropdown(
             PluginAuchanequipmentWarrantyanswer::class,
             PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
             $warrantyId,
-            $canedit,
-            ['comments' => false]
+            $canedit
         );
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Covered by warranty', 'auchanequipment'),
