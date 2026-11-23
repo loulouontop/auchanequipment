@@ -485,7 +485,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
     public static function validatePostForSave(array $post)
     {
         $post = self::normalizeInterventionPost($post);
-        if (!self::hasMeaningfulSolutionLabourData($post)) {
+
+        // Soft edit/save (category change, etc.): labour is optional.
+        // Only enforce related fields when a labour type was actually chosen.
+        $labourId = (int) ($post[PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME] ?? 0);
+        if ($labourId <= 0) {
             return $post;
         }
 
@@ -719,6 +723,10 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             const code = window.AUCHAN_LABOUR_CODES && window.AUCHAN_LABOUR_CODES[id] ? window.AUCHAN_LABOUR_CODES[id] : '';
             $scope.find('#auchan-labour-internal').toggleClass('d-none', code !== 'internal');
             $scope.find('#auchan-labour-external').toggleClass('d-none', code !== 'external');
+            $scope.find('#auchan-total-cost-scope').toggleClass(
+                'd-none',
+                code !== 'internal' && code !== 'external'
+            );
         });
     }
     $(document).on(
@@ -835,6 +843,12 @@ JS
 
         echo '</div>';
 
+        // Total cost only after a labour type is selected (internal or external).
+        $totalCostClass = 'auchan-total-cost w-100';
+        if ($labourType !== 'internal' && $labourType !== 'external') {
+            $totalCostClass .= ' d-none';
+        }
+        echo '<div id="auchan-total-cost-scope" class="' . htmlescape($totalCostClass) . '">';
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Total cost', 'auchanequipment'),
             PluginAuchanequipmentFormui::renderNumberInput(
@@ -844,6 +858,7 @@ JS
                 ['id' => 'auchan_total_cost', 'readonly' => true]
             )
         );
+        echo '</div>';
 
         echo '</div>'; // #auchan-ticket-intervention-scope
 

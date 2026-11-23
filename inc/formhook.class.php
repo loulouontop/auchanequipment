@@ -357,7 +357,8 @@ class PluginAuchanequipmentFormhook
     }
 
     /**
-     * Soft save: solution/labour rules only for monitored categories.
+     * Soft save for monitored categories: labour is optional (category/edit save must pass).
+     * If labour type is already chosen, related fields are still checked for consistency.
      *
      * @param array<string, mixed> $extraPost
      */
