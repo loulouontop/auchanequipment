@@ -4,7 +4,7 @@ For developers maintaining the plugin. Functional behaviour is in the [User](use
 
 **Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (`ticket-sn.js`, `form-sn.js`, `custom-fields.js`).
 
-**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.0.6**).
+**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.0.7**).
 
 ---
 
@@ -320,9 +320,18 @@ Install/upgrade runs `Publicassets::syncLegacyAssetsToPublic()` to copy old root
 
 ---
 
-## 10. Schema migration
+## 10. Schema migration / runtime performance
 
-`Computerfield::ensureSchema()` on `plugin_init` — adds `itemtype`, `items_id`, migrates legacy `computers_id`.
+`plugin_auchanequipment_run_maintenance_once()` (session-gated, once per plugin version) runs:
+
+- install/seed defaults
+- `Computerfield::ensureSchema()` / `Ticketintervention::ensureSchema()`
+- state visibility sync
+- legacy public asset sync
+
+Dropdown label language sync runs only when the GLPI UI language changes.
+
+Ticket form: Resolution type / labour dropdowns are built only when their scopes are visible; Select2 uses AJAX and skips comment widgets for large lists.
 
 ---
 

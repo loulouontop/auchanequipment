@@ -29,6 +29,12 @@ class PluginAuchanequipmentComputerfield extends CommonDBTM
 
     public static function ensureSchema(): void
     {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
         global $DB;
 
         $table = self::getTable();

@@ -21,12 +21,11 @@ class PluginAuchanequipmentDropdownseed
                 ['name' => __('No', 'auchanequipment'), 'comment' => '0'],
             ]
         );
-
-        self::syncTranslatedLabels();
     }
 
     /**
      * Keep seeded dropdown labels aligned with the active GLPI language.
+     * Only writes when the stored label differs (avoids UPDATE locks on every page).
      */
     public static function syncTranslatedLabels(): void
     {
@@ -48,6 +47,18 @@ class PluginAuchanequipmentDropdownseed
                 continue;
             }
             foreach ($labelsByCode as $code => $label) {
+                $current = '';
+                foreach ($DB->request([
+                    'SELECT' => ['name'],
+                    'FROM'   => $table,
+                    'WHERE'  => ['comment' => $code],
+                    'LIMIT'  => 1,
+                ]) as $row) {
+                    $current = (string) ($row['name'] ?? '');
+                }
+                if ($current === $label) {
+                    continue;
+                }
                 $DB->update($table, ['name' => $label], ['comment' => $code]);
             }
         }

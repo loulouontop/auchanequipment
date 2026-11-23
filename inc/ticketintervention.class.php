@@ -11,6 +11,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
 
     public static function ensureSchema(): void
     {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
         global $DB;
 
         $resolutionTable = PluginAuchanequipmentResolutiontype::getTable();
@@ -627,9 +633,41 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         bool $showIntervention = true,
         bool $showResolution = true
     ): void {
+        if (!$showResolution && !$showIntervention) {
+            return;
+        }
+
         $row = self::getForTicket((int) $ticket->getID());
         $get = static fn(string $k, $default = '') => isset($row[$k]) ? (string) $row[$k] : (string) $default;
         $getNumeric = static fn(string $k): string => self::formatInterventionNumericForFormDisplay($row, $k);
+
+        echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
+        PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
+
+        // Only build the Resolution type Select2 when it is actually shown (Incident tickets).
+        echo '<div id="auchan-ticket-resolution-scope" class="w-100"'
+            . ($showResolution ? '' : ' style="display:none;"') . '>';
+        if ($showResolution) {
+            $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
+            $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
+            PluginAuchanequipmentFormui::renderGlpiFieldRow(
+                __('Resolution type', 'auchanequipment'),
+                $resolution['html'],
+                ['mandatory' => true, 'field_id' => $resolution['field_id']]
+            );
+        }
+        echo '</div>';
+
+        // Skip labour/cost dropdowns entirely when the category is not monitored.
+        echo '<div id="auchan-ticket-intervention-scope" class="w-100"'
+            . ($showIntervention ? '' : ' style="display:none;"') . '>';
+        if (!$showIntervention) {
+            echo '</div>';
+            PluginAuchanequipmentFormui::closeFieldsContainer();
+            echo '</div>';
+
+            return;
+        }
 
         $labourType = $get('labour_type', '');
         $totalCost = (float) ($row['total_cost'] ?? 0);
@@ -637,7 +675,6 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $totalCost = self::computeTotal($row);
         }
 
-        $resolutionId = PluginAuchanequipmentFormui::resolveResolutionTypeIdFromStored($get('resolution_type'));
         $labourId = PluginAuchanequipmentFormui::resolveDropdownIdByComment(
             PluginAuchanequipmentLabourtype::class,
             $labourType
@@ -656,28 +693,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             $externalClass .= ' d-none';
         }
 
-        echo '<div id="auchan-ticket-fields" class="w-100" data-auchan-form="ticket">';
-
-        PluginAuchanequipmentFormui::openFieldsContainer('auchan_ticket_fields');
-
-        $resolutionHidden = $showResolution ? '' : ' style="display:none;"';
-        echo '<div id="auchan-ticket-resolution-scope" class="w-100"' . $resolutionHidden . '>';
-        $resolution = PluginAuchanequipmentFormui::renderResolutionTypeDropdown($resolutionId, $canedit);
-        PluginAuchanequipmentFormui::renderGlpiFieldRow(
-            __('Resolution type', 'auchanequipment'),
-            $resolution['html'],
-            ['mandatory' => true, 'field_id' => $resolution['field_id']]
-        );
-        echo '</div>'; // #auchan-ticket-resolution-scope
-
-        $interventionHidden = $showIntervention ? '' : ' style="display:none;"';
-        echo '<div id="auchan-ticket-intervention-scope" class="w-100"' . $interventionHidden . '>';
-
         $labour = PluginAuchanequipmentFormui::renderManagedDropdown(
             PluginAuchanequipmentLabourtype::class,
             PluginAuchanequipmentFormui::LABOURTYPE_FIELD_NAME,
             $labourId,
-            $canedit
+            $canedit,
+            ['comments' => false]
         );
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Labour type', 'auchanequipment'),
@@ -803,7 +824,8 @@ JS
             PluginAuchanequipmentWarrantyanswer::class,
             PluginAuchanequipmentFormui::WARRANTYANSWER_FIELD_NAME,
             $warrantyId,
-            $canedit
+            $canedit,
+            ['comments' => false]
         );
         PluginAuchanequipmentFormui::renderGlpiFieldRow(
             __('Covered by warranty', 'auchanequipment'),

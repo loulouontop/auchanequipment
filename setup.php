@@ -8,9 +8,56 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.6');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.7');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
+
+/**
+ * Run install/seed/schema/state sync once per session (and after version bumps).
+ * Avoids multi-query overhead on every ticket list/form page load.
+ */
+function plugin_auchanequipment_run_maintenance_once(): void
+{
+    global $DB;
+
+    $key = 'plugin_auchanequipment_maint_' . PLUGIN_AUCHANEQUIPMENT_VERSION;
+    if (!empty($_SESSION[$key])) {
+        return;
+    }
+    $_SESSION[$key] = 1;
+
+    if ((!$DB->tableExists('glpi_plugin_auchanequipment_computerfields')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_positions')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_resolutiontypes')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_sncategories')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_categorymanagers')
+            || !$DB->tableExists('glpi_plugin_auchanequipment_pluginconfig'))
+        && is_readable(__DIR__ . '/install/install.sql')) {
+        plugin_auchanequipment_install();
+    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_labourtypes')
+        && plugin_auchanequipment_load_dropdownseed()) {
+        PluginAuchanequipmentDropdownseed::seedDefaults();
+    }
+
+    if ($DB->tableExists('glpi_plugin_auchanequipment_pluginconfig')) {
+        PluginAuchanequipmentPluginconfig::seedDefaults();
+    }
+    if ($DB->tableExists('glpi_plugin_auchanequipment_computerfields')) {
+        PluginAuchanequipmentComputerfield::ensureSchema();
+    }
+    if ($DB->tableExists('glpi_plugin_auchanequipment_ticketinterventions')) {
+        PluginAuchanequipmentTicketintervention::ensureSchema();
+    }
+
+    if (class_exists('PluginAuchanequipmentPublicassets', false)
+        && PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles() !== []) {
+        PluginAuchanequipmentPublicassets::syncLegacyAssetsToPublic();
+    }
+
+    if (class_exists('PluginAuchanequipmentComputerstatus', false)) {
+        PluginAuchanequipmentComputerstatus::syncManagedStateVisibilities();
+    }
+}
 
 function plugin_auchanequipment_bootstrap(): void
 {
@@ -91,26 +138,22 @@ function plugin_auchanequipment_load_translations(): void
         }
     }
 
+    // Only rewrite seeded dropdown labels when the UI language changes.
+    $syncedLang = (string) ($_SESSION['plugin_auchanequipment_dropdown_lang'] ?? '');
+    if ($syncedLang === $lang) {
+        return;
+    }
     if (function_exists('plugin_auchanequipment_load_dropdownseed')
         && plugin_auchanequipment_load_dropdownseed()) {
         PluginAuchanequipmentDropdownseed::syncTranslatedLabels();
+        $_SESSION['plugin_auchanequipment_dropdown_lang'] = $lang;
     }
 }
 
 function plugin_auchanequipment_post_init(): void
 {
     plugin_auchanequipment_load_translations();
-
-    if (class_exists('PluginAuchanequipmentPublicassets', false)) {
-        if (PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles() !== []) {
-            PluginAuchanequipmentPublicassets::syncLegacyAssetsToPublic();
-        }
-    }
-
     plugin_auchanequipment_register_asset_hooks();
-    if (class_exists('PluginAuchanequipmentComputerstatus', false)) {
-        PluginAuchanequipmentComputerstatus::syncManagedStateVisibilities();
-    }
 }
 
 function plugin_auchanequipment_register_asset_hooks(): void
@@ -143,7 +186,7 @@ function plugin_auchanequipment_register_asset_hooks(): void
 
 function plugin_init_auchanequipment(): void
 {
-    global $PLUGIN_HOOKS, $DB;
+    global $PLUGIN_HOOKS;
 
     $PLUGIN_HOOKS['csrf_compliant']['auchanequipment'] = true;
     $PLUGIN_HOOKS['post_init']['auchanequipment'] = 'plugin_auchanequipment_post_init';
@@ -153,29 +196,7 @@ function plugin_init_auchanequipment(): void
     }
 
     plugin_auchanequipment_bootstrap();
-
-    if ((!$DB->tableExists('glpi_plugin_auchanequipment_computerfields')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_positions')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_resolutiontypes')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_sncategories')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_categorymanagers')
-            || !$DB->tableExists('glpi_plugin_auchanequipment_pluginconfig'))
-        && is_readable(__DIR__ . '/install/install.sql')) {
-        plugin_auchanequipment_install();
-    } elseif ($DB->tableExists('glpi_plugin_auchanequipment_labourtypes')
-        && plugin_auchanequipment_load_dropdownseed()) {
-        PluginAuchanequipmentDropdownseed::seedDefaults();
-    }
-
-    if ($DB->tableExists('glpi_plugin_auchanequipment_pluginconfig')) {
-        PluginAuchanequipmentPluginconfig::seedDefaults();
-    }
-    if ($DB->tableExists('glpi_plugin_auchanequipment_computerfields')) {
-        PluginAuchanequipmentComputerfield::ensureSchema();
-    }
-    if ($DB->tableExists('glpi_plugin_auchanequipment_ticketinterventions')) {
-        PluginAuchanequipmentTicketintervention::ensureSchema();
-    }
+    plugin_auchanequipment_run_maintenance_once();
 
     Plugin::registerClass('PluginAuchanequipmentPosition');
     Plugin::registerClass('PluginAuchanequipmentManagermailtemplate');
