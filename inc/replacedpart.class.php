@@ -43,7 +43,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     }
 
     /**
-     * Default catalog from the client mockup (seeded once when the table is empty).
+     * Default catalog from the client mockup.
      *
      * @return list<string>
      */
@@ -64,35 +64,105 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
         ];
     }
 
-    /**
-     * Insert default parts only when the catalog is empty (deleted defaults stay deleted).
-     */
-    public static function seedDefaults(): void
+    private static function loadDependencyClasses(): void
     {
-        global $DB;
-
-        self::ensureSchema();
-        if (!$DB->tableExists(self::getTable())) {
-            return;
-        }
-
-        // Any existing row means the catalog was already initialized (or edited).
-        $existing = $DB->request([
-            'FROM'  => self::getTable(),
-            'LIMIT' => 1,
-        ]);
-        if (count($existing) > 0) {
-            return;
-        }
-
-        foreach (self::getDefaultPartNames() as $name) {
-            self::addPartByName($name);
+        $map = [
+            'categoryreplacedpart' => 'PluginAuchanequipmentCategoryreplacedpart',
+            'ticketreplacedpart'   => 'PluginAuchanequipmentTicketreplacedpart',
+        ];
+        foreach ($map as $file => $class) {
+            if (class_exists($class, false)) {
+                continue;
+            }
+            $path = dirname(__DIR__) . '/inc/' . $file . '.class.php';
+            if (is_readable($path)) {
+                require_once $path;
+            }
         }
     }
 
     /**
+     * Insert default parts only when the catalog is empty (deleted defaults stay deleted).
+     *
+     * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
+     */
+    public static function seedDefaults(): array
+    {
+        return self::loadDefaultParts(false);
+    }
+
+    /**
+     * Ensure each default part name exists (skips names already present).
+     * Used by the config "Load default parts" button.
+     *
+     * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
+     */
+    public static function loadDefaultParts(bool $forceMissing = true): array
+    {
+        global $DB;
+
+        $result = [
+            'table_exists' => false,
+            'before'       => 0,
+            'after'        => 0,
+            'inserted'     => 0,
+            'error'        => '',
+        ];
+
+        self::ensureSchema();
+        $table = self::getTable();
+        $result['table_exists'] = $DB->tableExists($table);
+        if (!$result['table_exists']) {
+            $result['error'] = 'table_missing';
+            if (class_exists('PluginAuchanequipmentPluginlog', false)) {
+                PluginAuchanequipmentPluginlog::error(
+                    'Replaced parts seed failed: table ' . $table . ' is missing after ensureSchema()'
+                );
+            }
+
+            return $result;
+        }
+
+        $existing = self::getAllParts();
+        $result['before'] = count($existing);
+        if (!$forceMissing && $existing !== []) {
+            $result['after'] = $result['before'];
+
+            return $result;
+        }
+
+        $existingNames = [];
+        foreach ($existing as $label) {
+            $existingNames[mb_strtolower(trim((string) $label))] = true;
+        }
+
+        foreach (self::getDefaultPartNames() as $name) {
+            $key = mb_strtolower($name);
+            if (isset($existingNames[$key])) {
+                continue;
+            }
+            $id = self::addPartByName($name);
+            if ($id > 0) {
+                $result['inserted']++;
+                $existingNames[$key] = true;
+            } else {
+                $result['error'] = 'insert_failed:' . $name;
+                if (class_exists('PluginAuchanequipmentPluginlog', false)) {
+                    PluginAuchanequipmentPluginlog::error(
+                        'Replaced parts seed insert failed for "' . $name . '"'
+                    );
+                }
+            }
+        }
+
+        $result['after'] = count(self::getAllParts());
+
+        return $result;
+    }
+
+    /**
      * Create a part from the plugin config form / seed.
-     * Uses a direct insert so seeding works even when CommonDropdown::add is blocked.
+     * Uses a direct SQL insert so it works even when CommonDropdown::add is blocked.
      */
     public static function addPartByName(string $name): int
     {
@@ -100,30 +170,53 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         self::ensureSchema();
         $name = trim($name);
-        if ($name === '' || !$DB->tableExists(self::getTable())) {
+        $table = self::getTable();
+        if ($name === '' || !$DB->tableExists($table)) {
             return 0;
         }
 
         foreach ($DB->request([
             'SELECT' => ['id'],
-            'FROM'   => self::getTable(),
+            'FROM'   => $table,
             'WHERE'  => ['name' => $name],
             'LIMIT'  => 1,
         ]) as $row) {
             return (int) $row['id'];
         }
 
-        $ok = $DB->insert(self::getTable(), [
-            'name'          => $name,
-            'comment'       => null,
-            'date_creation' => date('Y-m-d H:i:s'),
-            'date_mod'      => date('Y-m-d H:i:s'),
+        // Prefer the same minimal insert shape as other plugin seeds.
+        $ok = $DB->insert($table, [
+            'name' => $name,
         ]);
-        if (!$ok) {
-            return 0;
+        if ($ok) {
+            $id = (int) $DB->insertId();
+            if ($id > 0) {
+                return $id;
+            }
         }
 
-        return (int) $DB->insertId();
+        // Fallback for environments where insert()/insertId() misbehave.
+        $escaped = method_exists($DB, 'escape')
+            ? $DB->escape($name)
+            : addslashes($name);
+        $DB->doQuery(
+            "INSERT INTO `$table` (`name`) VALUES ('$escaped')"
+        );
+        $id = (int) $DB->insertId();
+        if ($id > 0) {
+            return $id;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => $table,
+            'WHERE'  => ['name' => $name],
+            'LIMIT'  => 1,
+        ]) as $row) {
+            return (int) $row['id'];
+        }
+
+        return 0;
     }
 
     /**
@@ -147,16 +240,12 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             ],
             'LIMIT'  => 1,
         ]) as $row) {
-            // Another part already uses this name.
             return false;
         }
 
         return (bool) $DB->update(
             self::getTable(),
-            [
-                'name'     => $name,
-                'date_mod' => date('Y-m-d H:i:s'),
-            ],
+            ['name' => $name],
             ['id' => $partId]
         );
     }
@@ -172,12 +261,16 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             return false;
         }
 
-        if ($DB->tableExists(PluginAuchanequipmentCategoryreplacedpart::getTable())) {
+        self::loadDependencyClasses();
+
+        if (class_exists('PluginAuchanequipmentCategoryreplacedpart', false)
+            && $DB->tableExists(PluginAuchanequipmentCategoryreplacedpart::getTable())) {
             $DB->delete(PluginAuchanequipmentCategoryreplacedpart::getTable(), [
                 'replacedparts_id' => $partId,
             ]);
         }
-        if ($DB->tableExists(PluginAuchanequipmentTicketreplacedpart::getTable())) {
+        if (class_exists('PluginAuchanequipmentTicketreplacedpart', false)
+            && $DB->tableExists(PluginAuchanequipmentTicketreplacedpart::getTable())) {
             $DB->delete(PluginAuchanequipmentTicketreplacedpart::getTable(), [
                 'replacedparts_id' => $partId,
             ]);
@@ -188,13 +281,14 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
     public static function ensureSchema(): void
     {
+        global $DB;
+
+        self::loadDependencyClasses();
+
         static $done = false;
-        if ($done) {
+        if ($done && $DB->tableExists(self::getTable())) {
             return;
         }
-        $done = true;
-
-        global $DB;
 
         $partsTable = self::getTable();
         if (!$DB->tableExists($partsTable)) {
@@ -211,37 +305,49 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             );
         }
 
-        $categoryTable = PluginAuchanequipmentCategoryreplacedpart::getTable();
-        if (!$DB->tableExists($categoryTable)) {
-            $DB->doQuery(
-                "CREATE TABLE IF NOT EXISTS `$categoryTable` (
-                    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                    `itilcategories_id` INT UNSIGNED NOT NULL DEFAULT 0,
-                    `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
-                    `date_creation` TIMESTAMP NULL DEFAULT NULL,
-                    `date_mod` TIMESTAMP NULL DEFAULT NULL,
-                    PRIMARY KEY (`id`),
-                    UNIQUE KEY `category_part` (`itilcategories_id`, `replacedparts_id`),
-                    KEY `itilcategories_id` (`itilcategories_id`),
-                    KEY `replacedparts_id` (`replacedparts_id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-            );
+        if (class_exists('PluginAuchanequipmentCategoryreplacedpart', false)) {
+            $categoryTable = PluginAuchanequipmentCategoryreplacedpart::getTable();
+            if (!$DB->tableExists($categoryTable)) {
+                $DB->doQuery(
+                    "CREATE TABLE IF NOT EXISTS `$categoryTable` (
+                        `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                        `itilcategories_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                        `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                        `date_creation` TIMESTAMP NULL DEFAULT NULL,
+                        `date_mod` TIMESTAMP NULL DEFAULT NULL,
+                        PRIMARY KEY (`id`),
+                        UNIQUE KEY `category_part` (`itilcategories_id`, `replacedparts_id`),
+                        KEY `itilcategories_id` (`itilcategories_id`),
+                        KEY `replacedparts_id` (`replacedparts_id`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+                );
+            }
         }
 
-        $ticketTable = PluginAuchanequipmentTicketreplacedpart::getTable();
-        if (!$DB->tableExists($ticketTable)) {
-            $DB->doQuery(
-                "CREATE TABLE IF NOT EXISTS `$ticketTable` (
-                    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                    `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
-                    `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
-                    `date_creation` TIMESTAMP NULL DEFAULT NULL,
-                    `date_mod` TIMESTAMP NULL DEFAULT NULL,
-                    PRIMARY KEY (`id`),
-                    UNIQUE KEY `ticket_part` (`tickets_id`, `replacedparts_id`),
-                    KEY `tickets_id` (`tickets_id`),
-                    KEY `replacedparts_id` (`replacedparts_id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        if (class_exists('PluginAuchanequipmentTicketreplacedpart', false)) {
+            $ticketTable = PluginAuchanequipmentTicketreplacedpart::getTable();
+            if (!$DB->tableExists($ticketTable)) {
+                $DB->doQuery(
+                    "CREATE TABLE IF NOT EXISTS `$ticketTable` (
+                        `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                        `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                        `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                        `date_creation` TIMESTAMP NULL DEFAULT NULL,
+                        `date_mod` TIMESTAMP NULL DEFAULT NULL,
+                        PRIMARY KEY (`id`),
+                        UNIQUE KEY `ticket_part` (`tickets_id`, `replacedparts_id`),
+                        KEY `tickets_id` (`tickets_id`),
+                        KEY `replacedparts_id` (`replacedparts_id`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+                );
+            }
+        }
+
+        if ($DB->tableExists($partsTable)) {
+            $done = true;
+        } elseif (class_exists('PluginAuchanequipmentPluginlog', false)) {
+            PluginAuchanequipmentPluginlog::error(
+                'Replaced parts ensureSchema could not create table ' . $partsTable
             );
         }
     }

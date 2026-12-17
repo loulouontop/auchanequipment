@@ -321,9 +321,18 @@
                     </p>
 
                     <h3 class="h5 mb-2">{{ __('1. Parts list', 'auchanequipment') }}</h3>
+                    <p class="small text-muted mb-2">
+                        {{ __('Plugin version', 'auchanequipment') }}: {{ plugin_version|default('?') }}
+                        —
+                        {% if replaced_parts_table_exists %}
+                            {{ __('Parts in catalog', 'auchanequipment') }}: {{ all_replaced_parts|length }}
+                        {% else %}
+                            {{ __('Parts table missing', 'auchanequipment') }}
+                        {% endif %}
+                    </p>
                     {% if can_write %}
                         <div class="row g-2 align-items-end mb-3" id="auchan-add-replaced-part-row">
-                            <div class="col-12 col-md-8">
+                            <div class="col-12 col-md-6">
                                 <label class="form-label" for="new_replaced_part_name">{{ __('New part name', 'auchanequipment') }}</label>
                                 <input type="text"
                                        class="form-control"
@@ -333,7 +342,7 @@
                                        maxlength="255"
                                        placeholder="{{ __('e.g. Battery', 'auchanequipment') }}">
                             </div>
-                            <div class="col-12 col-md-4">
+                            <div class="col-6 col-md-3">
                                 <button type="submit"
                                         form="auchan-add-replaced-part-form"
                                         name="add_replaced_part"
@@ -342,12 +351,21 @@
                                     <i class="ti ti-plus me-1"></i>{{ __('Add part', 'auchanequipment') }}
                                 </button>
                             </div>
+                            <div class="col-6 col-md-3">
+                                <button type="submit"
+                                        form="auchan-load-default-replaced-parts-form"
+                                        name="load_default_replaced_parts"
+                                        value="1"
+                                        class="btn btn-outline-primary w-100">
+                                    <i class="ti ti-download me-1"></i>{{ __('Load default parts', 'auchanequipment') }}
+                                </button>
+                            </div>
                         </div>
                     {% endif %}
 
                     <div class="border rounded p-3 mb-4">
                         {% if all_replaced_parts is empty %}
-                            <p class="mb-0 text-muted">{{ __('No parts yet. Add the first part above.', 'auchanequipment') }}</p>
+                            <p class="mb-0 text-muted">{{ __('No parts yet. Click “Load default parts” or add the first part above.', 'auchanequipment') }}</p>
                         {% else %}
                             <ul class="list-unstyled mb-0" id="auchan-replaced-parts-list">
                                 {% for part_id, part_label in all_replaced_parts %}
@@ -462,6 +480,9 @@
 
     {% if can_write %}
         <form method="post" action="{{ replaced_parts_action_url }}" id="auchan-add-replaced-part-form" class="d-none">
+            <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
+        </form>
+        <form method="post" action="{{ replaced_parts_action_url }}" id="auchan-load-default-replaced-parts-form" class="d-none">
             <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
         </form>
         {% for part_id, part_label in all_replaced_parts %}

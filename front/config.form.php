@@ -106,6 +106,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     }
 
+    if (isset($_POST['load_default_replaced_parts'])) {
+        $seed = PluginAuchanequipmentReplacedpart::loadDefaultParts(true);
+        if (!$seed['table_exists']) {
+            Session::addMessageAfterRedirect(
+                __('Could not create the replaced parts table. Check plugin_auchanequipment.log.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } elseif ($seed['inserted'] > 0) {
+            Session::addMessageAfterRedirect(
+                sprintf(
+                    __('Default replaced parts loaded (%1$d added, %2$d total).', 'auchanequipment'),
+                    $seed['inserted'],
+                    $seed['after']
+                ),
+                true,
+                INFO
+            );
+        } elseif ($seed['after'] > 0) {
+            Session::addMessageAfterRedirect(
+                __('Default replaced parts are already present.', 'auchanequipment'),
+                true,
+                INFO
+            );
+        } else {
+            Session::addMessageAfterRedirect(
+                __('Could not load default replaced parts. Check plugin_auchanequipment.log.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
     if (isset($_POST['add_replaced_part'])) {
         $name = trim((string) ($_POST['new_replaced_part_name'] ?? ''));
         if ($name === '') {
@@ -336,14 +371,30 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 PluginAuchanequipmentReplacedpart::ensureSchema();
-PluginAuchanequipmentReplacedpart::seedDefaults();
+$replacedPartsSeed = PluginAuchanequipmentReplacedpart::seedDefaults();
 $allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
+if ($allReplacedParts === [] && !empty($replacedPartsSeed['table_exists'])) {
+    // Automatic empty-catalog seed failed; try forcing missing defaults once on page load.
+    $replacedPartsSeed = PluginAuchanequipmentReplacedpart::loadDefaultParts(true);
+    $allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
+}
 $replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
 $selectedReplacedPartsCategory = 0;
 if ($monitored !== []) {
     $selectedReplacedPartsCategory = (int) $monitored[0];
 } elseif ($allCategories !== []) {
     $selectedReplacedPartsCategory = (int) array_key_first($allCategories);
+}
+if (empty($replacedPartsSeed['table_exists'])) {
+    $configWarnings[] = __(
+        'Replaced parts table is missing. Open this page again or click “Load default parts”. If it persists, check plugin_auchanequipment.log.',
+        'auchanequipment'
+    );
+} elseif ($allReplacedParts === []) {
+    $configWarnings[] = __(
+        'No replaced parts found. Click “Load default parts” in the Replaced parts section.',
+        'auchanequipment'
+    );
 }
 
 TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig', [
@@ -390,6 +441,10 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
     'replaced_parts_by_category' => $replacedPartsByCategory,
 
     'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
+
+    'replaced_parts_table_exists' => !empty($replacedPartsSeed['table_exists']),
+
+    'plugin_version' => PLUGIN_AUCHANEQUIPMENT_VERSION,
 
     'active_entity_id'   => $activeEntityId,
     'active_entity_name' => $activeEntityName,
