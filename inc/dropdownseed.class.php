@@ -22,6 +22,10 @@ class PluginAuchanequipmentDropdownseed
             ]
         );
 
+        $replacedPartPath = dirname(__DIR__) . '/inc/replacedpart.class.php';
+        if (!class_exists('PluginAuchanequipmentReplacedpart', false) && is_readable($replacedPartPath)) {
+            require_once $replacedPartPath;
+        }
         if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
             PluginAuchanequipmentReplacedpart::seedDefaults();
         }

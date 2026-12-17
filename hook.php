@@ -38,6 +38,17 @@ function plugin_auchanequipment_install(array $params = []): bool
         PluginAuchanequipmentPluginconfig::seedDefaults();
     }
 
+    foreach (['replacedpart', 'categoryreplacedpart', 'ticketreplacedpart'] as $file) {
+        $path = __DIR__ . '/inc/' . $file . '.class.php';
+        if (is_readable($path)) {
+            require_once $path;
+        }
+    }
+    if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
+        PluginAuchanequipmentReplacedpart::ensureSchema();
+        PluginAuchanequipmentReplacedpart::seedDefaults();
+    }
+
     plugin_auchanequipment_clear_translation_cache();
 
     if (is_readable(__DIR__ . '/inc/publicassets.class.php')) {

@@ -69,8 +69,19 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
      */
     public static function seedDefaults(): void
     {
+        global $DB;
+
         self::ensureSchema();
-        if (self::getAllParts() !== []) {
+        if (!$DB->tableExists(self::getTable())) {
+            return;
+        }
+
+        // Any existing row means the catalog was already initialized (or edited).
+        $existing = $DB->request([
+            'FROM'  => self::getTable(),
+            'LIMIT' => 1,
+        ]);
+        if (count($existing) > 0) {
             return;
         }
 
@@ -80,7 +91,8 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     }
 
     /**
-     * Create a part from the plugin config form.
+     * Create a part from the plugin config form / seed.
+     * Uses a direct insert so seeding works even when CommonDropdown::add is blocked.
      */
     public static function addPartByName(string $name): int
     {
@@ -101,10 +113,17 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             return (int) $row['id'];
         }
 
-        $obj = new self();
-        $id = $obj->add(['name' => $name]);
+        $ok = $DB->insert(self::getTable(), [
+            'name'          => $name,
+            'comment'       => null,
+            'date_creation' => date('Y-m-d H:i:s'),
+            'date_mod'      => date('Y-m-d H:i:s'),
+        ]);
+        if (!$ok) {
+            return 0;
+        }
 
-        return $id ? (int) $id : 0;
+        return (int) $DB->insertId();
     }
 
     /**
@@ -132,15 +151,14 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             return false;
         }
 
-        $obj = new self();
-        if (!$obj->getFromDB($partId)) {
-            return false;
-        }
-
-        return (bool) $obj->update([
-            'id'   => $partId,
-            'name' => $name,
-        ]);
+        return (bool) $DB->update(
+            self::getTable(),
+            [
+                'name'     => $name,
+                'date_mod' => date('Y-m-d H:i:s'),
+            ],
+            ['id' => $partId]
+        );
     }
 
     /**
@@ -165,12 +183,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             ]);
         }
 
-        $obj = new self();
-        if (!$obj->getFromDB($partId)) {
-            return false;
-        }
-
-        return (bool) $obj->delete(['id' => $partId], 1);
+        return (bool) $DB->delete(self::getTable(), ['id' => $partId]);
     }
 
     public static function ensureSchema(): void
