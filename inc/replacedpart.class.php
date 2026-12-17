@@ -82,22 +82,22 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     }
 
     /**
-     * Insert default parts only when the catalog is empty (deleted defaults stay deleted).
+     * Insert default parts when the catalog is empty (deleted catalogs stay empty only if
+     * the admin removed every part after the initial seed; a fresh/empty table is filled).
      *
      * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
      */
     public static function seedDefaults(): array
     {
-        return self::loadDefaultParts(false);
+        return self::loadDefaultParts();
     }
 
     /**
-     * Ensure each default part name exists (skips names already present).
-     * Used by the config "Load default parts" button.
+     * Fill an empty catalog with the default part names.
      *
      * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
      */
-    public static function loadDefaultParts(bool $forceMissing = true): array
+    public static function loadDefaultParts(): array
     {
         global $DB;
 
@@ -109,7 +109,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             'error'        => '',
         ];
 
-        self::ensureSchema();
+        self::ensureSchema(false);
         $table = self::getTable();
         $result['table_exists'] = $DB->tableExists($table);
         if (!$result['table_exists']) {
@@ -125,26 +125,17 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         $existing = self::getAllParts();
         $result['before'] = count($existing);
-        if (!$forceMissing && $existing !== []) {
+        // Only auto-fill an empty catalog so intentionally deleted parts stay deleted.
+        if ($existing !== []) {
             $result['after'] = $result['before'];
 
             return $result;
         }
 
-        $existingNames = [];
-        foreach ($existing as $label) {
-            $existingNames[mb_strtolower(trim((string) $label))] = true;
-        }
-
         foreach (self::getDefaultPartNames() as $name) {
-            $key = mb_strtolower($name);
-            if (isset($existingNames[$key])) {
-                continue;
-            }
             $id = self::addPartByName($name);
             if ($id > 0) {
                 $result['inserted']++;
-                $existingNames[$key] = true;
             } else {
                 $result['error'] = 'insert_failed:' . $name;
                 if (class_exists('PluginAuchanequipmentPluginlog', false)) {
@@ -168,7 +159,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     {
         global $DB;
 
-        self::ensureSchema();
+        self::ensureSchema(false);
         $name = trim($name);
         $table = self::getTable();
         if ($name === '' || !$DB->tableExists($table)) {
@@ -279,7 +270,10 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
         return (bool) $DB->delete(self::getTable(), ['id' => $partId]);
     }
 
-    public static function ensureSchema(): void
+    /**
+     * @param bool $seedIfEmpty When true (default), fill defaults right after the table exists if empty.
+     */
+    public static function ensureSchema(bool $seedIfEmpty = true): void
     {
         global $DB;
 
@@ -287,10 +281,15 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         static $done = false;
         if ($done && $DB->tableExists(self::getTable())) {
+            if ($seedIfEmpty) {
+                self::loadDefaultParts();
+            }
+
             return;
         }
 
         $partsTable = self::getTable();
+        $createdNow = false;
         if (!$DB->tableExists($partsTable)) {
             $DB->doQuery(
                 "CREATE TABLE IF NOT EXISTS `$partsTable` (
@@ -303,6 +302,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
                     KEY `name` (`name`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
+            $createdNow = $DB->tableExists($partsTable);
         }
 
         if (class_exists('PluginAuchanequipmentCategoryreplacedpart', false)) {
@@ -345,6 +345,9 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         if ($DB->tableExists($partsTable)) {
             $done = true;
+            if ($seedIfEmpty) {
+                self::loadDefaultParts();
+            }
         } elseif (class_exists('PluginAuchanequipmentPluginlog', false)) {
             PluginAuchanequipmentPluginlog::error(
                 'Replaced parts ensureSchema could not create table ' . $partsTable
