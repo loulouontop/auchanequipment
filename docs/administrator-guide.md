@@ -247,7 +247,7 @@ INNER JOIN glpi_plugin_auchanequipment_replacedparts p
     ON p.id = crp.replacedparts_id;
 ```
 
-Default catalog (seeded once when empty; admins can edit or delete): Battery, Display, Keyboard, Touchpad, Power adapter, Fan, Hard drive / SSD, Memory (RAM), Motherboard, Other, None.
+Parts are added manually in plugin config (Add / Edit / Remove). There is no automatic default catalog.
 
 ---
 

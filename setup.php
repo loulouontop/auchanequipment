@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.11');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.12');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -50,7 +50,6 @@ function plugin_auchanequipment_run_maintenance_once(): void
     }
     if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
         PluginAuchanequipmentReplacedpart::ensureSchema();
-        PluginAuchanequipmentReplacedpart::seedDefaults();
     }
 
     if (class_exists('PluginAuchanequipmentPublicassets', false)

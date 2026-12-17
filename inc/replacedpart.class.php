@@ -42,28 +42,6 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
         return Session::haveRight(self::$rightname, READ);
     }
 
-    /**
-     * Default catalog from the client mockup.
-     *
-     * @return list<string>
-     */
-    public static function getDefaultPartNames(): array
-    {
-        return [
-            'Battery',
-            'Display',
-            'Keyboard',
-            'Touchpad',
-            'Power adapter',
-            'Fan',
-            'Hard drive / SSD',
-            'Memory (RAM)',
-            'Motherboard',
-            'Other',
-            'None',
-        ];
-    }
-
     private static function loadDependencyClasses(): void
     {
         $map = [
@@ -82,84 +60,14 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     }
 
     /**
-     * Insert default parts when the catalog is empty (deleted catalogs stay empty only if
-     * the admin removed every part after the initial seed; a fresh/empty table is filled).
-     *
-     * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
-     */
-    public static function seedDefaults(): array
-    {
-        return self::loadDefaultParts();
-    }
-
-    /**
-     * Fill an empty catalog with the default part names.
-     *
-     * @return array{table_exists: bool, before: int, after: int, inserted: int, error: string}
-     */
-    public static function loadDefaultParts(): array
-    {
-        global $DB;
-
-        $result = [
-            'table_exists' => false,
-            'before'       => 0,
-            'after'        => 0,
-            'inserted'     => 0,
-            'error'        => '',
-        ];
-
-        self::ensureSchema(false);
-        $table = self::getTable();
-        $result['table_exists'] = $DB->tableExists($table);
-        if (!$result['table_exists']) {
-            $result['error'] = 'table_missing';
-            if (class_exists('PluginAuchanequipmentPluginlog', false)) {
-                PluginAuchanequipmentPluginlog::error(
-                    'Replaced parts seed failed: table ' . $table . ' is missing after ensureSchema()'
-                );
-            }
-
-            return $result;
-        }
-
-        $existing = self::getAllParts();
-        $result['before'] = count($existing);
-        // Only auto-fill an empty catalog so intentionally deleted parts stay deleted.
-        if ($existing !== []) {
-            $result['after'] = $result['before'];
-
-            return $result;
-        }
-
-        foreach (self::getDefaultPartNames() as $name) {
-            $id = self::addPartByName($name);
-            if ($id > 0) {
-                $result['inserted']++;
-            } else {
-                $result['error'] = 'insert_failed:' . $name;
-                if (class_exists('PluginAuchanequipmentPluginlog', false)) {
-                    PluginAuchanequipmentPluginlog::error(
-                        'Replaced parts seed insert failed for "' . $name . '"'
-                    );
-                }
-            }
-        }
-
-        $result['after'] = count(self::getAllParts());
-
-        return $result;
-    }
-
-    /**
-     * Create a part from the plugin config form / seed.
+     * Create a part from the plugin config form.
      * Uses a direct SQL insert so it works even when CommonDropdown::add is blocked.
      */
     public static function addPartByName(string $name): int
     {
         global $DB;
 
-        self::ensureSchema(false);
+        self::ensureSchema();
         $name = trim($name);
         $table = self::getTable();
         if ($name === '' || !$DB->tableExists($table)) {
@@ -175,7 +83,6 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
             return (int) $row['id'];
         }
 
-        // Prefer the same minimal insert shape as other plugin seeds.
         $ok = $DB->insert($table, [
             'name' => $name,
         ]);
@@ -270,10 +177,7 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
         return (bool) $DB->delete(self::getTable(), ['id' => $partId]);
     }
 
-    /**
-     * @param bool $seedIfEmpty When true (default), fill defaults right after the table exists if empty.
-     */
-    public static function ensureSchema(bool $seedIfEmpty = true): void
+    public static function ensureSchema(): void
     {
         global $DB;
 
@@ -281,15 +185,10 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         static $done = false;
         if ($done && $DB->tableExists(self::getTable())) {
-            if ($seedIfEmpty) {
-                self::loadDefaultParts();
-            }
-
             return;
         }
 
         $partsTable = self::getTable();
-        $createdNow = false;
         if (!$DB->tableExists($partsTable)) {
             $DB->doQuery(
                 "CREATE TABLE IF NOT EXISTS `$partsTable` (
@@ -302,7 +201,6 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
                     KEY `name` (`name`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
-            $createdNow = $DB->tableExists($partsTable);
         }
 
         if (class_exists('PluginAuchanequipmentCategoryreplacedpart', false)) {
@@ -345,9 +243,6 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
 
         if ($DB->tableExists($partsTable)) {
             $done = true;
-            if ($seedIfEmpty) {
-                self::loadDefaultParts();
-            }
         } elseif (class_exists('PluginAuchanequipmentPluginlog', false)) {
             PluginAuchanequipmentPluginlog::error(
                 'Replaced parts ensureSchema could not create table ' . $partsTable

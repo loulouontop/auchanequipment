@@ -24,7 +24,7 @@ plugin_auchanequipment_bootstrap();
 
 
 
-global $CFG_GLPI;
+global $CFG_GLPI, $DB;
 
 
 
@@ -335,7 +335,8 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 
-$replacedPartsSeed = PluginAuchanequipmentReplacedpart::seedDefaults();
+PluginAuchanequipmentReplacedpart::ensureSchema();
+$replacedPartsTableExists = $DB->tableExists(PluginAuchanequipmentReplacedpart::getTable());
 $allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
 $replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
 $selectedReplacedPartsCategory = 0;
@@ -344,7 +345,7 @@ if ($monitored !== []) {
 } elseif ($allCategories !== []) {
     $selectedReplacedPartsCategory = (int) array_key_first($allCategories);
 }
-if (empty($replacedPartsSeed['table_exists'])) {
+if (!$replacedPartsTableExists) {
     $configWarnings[] = __(
         'Replaced parts table is missing. Reload this page. If it persists, check plugin_auchanequipment.log.',
         'auchanequipment'
@@ -396,7 +397,7 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
 
     'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
 
-    'replaced_parts_table_exists' => !empty($replacedPartsSeed['table_exists']),
+    'replaced_parts_table_exists' => $replacedPartsTableExists,
 
     'plugin_version' => PLUGIN_AUCHANEQUIPMENT_VERSION,
 

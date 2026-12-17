@@ -46,7 +46,6 @@ function plugin_auchanequipment_install(array $params = []): bool
     }
     if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
         PluginAuchanequipmentReplacedpart::ensureSchema();
-        PluginAuchanequipmentReplacedpart::seedDefaults();
     }
 
     plugin_auchanequipment_clear_translation_cache();
@@ -136,7 +135,6 @@ function plugin_auchanequipment_upgrade($version): bool
     }
     if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
         PluginAuchanequipmentReplacedpart::ensureSchema();
-        PluginAuchanequipmentReplacedpart::seedDefaults();
     }
 
     if (is_readable(__DIR__ . '/inc/computerstatus.class.php')) {
