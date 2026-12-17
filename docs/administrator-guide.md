@@ -148,6 +148,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | **Solution type** | Ticket intervention — plugin-selected (monitored) categories |
 | **Labour type** | `internal` / `external` |
 | **Warranty answer** | Yes / No for covered by warranty |
+| **Replaced part** | Catalog of parts technicians can mark as replaced; assign per ITIL category in plugin config |
 
 ---
 
@@ -199,6 +200,9 @@ Opening `sncheck.php` without `?sn=` returns `{"ok":false,"reason":"empty"}` —
 | `glpi_plugin_auchanequipment_solutiontypes` | Solution types |
 | `glpi_plugin_auchanequipment_labourtypes` | Labour types |
 | `glpi_plugin_auchanequipment_warrantyanswers` | Warranty yes/no |
+| `glpi_plugin_auchanequipment_replacedparts` | Replaced parts catalog |
+| `glpi_plugin_auchanequipment_categoryreplacedparts` | Category → replaced parts |
+| `glpi_plugin_auchanequipment_ticketreplacedparts` | Ticket → selected replaced parts |
 
 ---
 

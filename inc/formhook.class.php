@@ -66,6 +66,11 @@ class PluginAuchanequipmentFormhook
             'window.AUCHAN_TICKET_FORM = ' . json_encode([
                 'monitoredIds' => $monitoredIds,
                 'incidentType' => $incidentType,
+                'partsByCategory' => PluginAuchanequipmentCategoryreplacedpart::getPartsByCategoryMap(),
+                'categoryChangeWarning' => __(
+                    'Some selected replaced parts are not available for the new category and will be cleared. Continue?',
+                    'auchanequipment'
+                ),
             ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';'
         );
     }

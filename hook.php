@@ -117,6 +117,16 @@ function plugin_auchanequipment_upgrade($version): bool
         }
     }
 
+    foreach (['replacedpart', 'categoryreplacedpart', 'ticketreplacedpart'] as $file) {
+        $path = __DIR__ . '/inc/' . $file . '.class.php';
+        if (is_readable($path)) {
+            require_once $path;
+        }
+    }
+    if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
+        PluginAuchanequipmentReplacedpart::ensureSchema();
+    }
+
     if (is_readable(__DIR__ . '/inc/computerstatus.class.php')) {
         require_once __DIR__ . '/inc/computerstatus.class.php';
         if (class_exists('PluginAuchanequipmentComputerstatus', false)) {

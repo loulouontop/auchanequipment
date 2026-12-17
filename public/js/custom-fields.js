@@ -237,7 +237,8 @@ function isAuchanTicketFieldName(name) {
     if (name.startsWith('_date_auchan_')) {
         return true;
     }
-    return name.startsWith('auchan_') && !AUCHAN_ASSET_FIELD_NAMES.has(name);
+    const baseName = normalizeAuchanFieldBaseName(name);
+    return baseName.startsWith('auchan_') && !AUCHAN_ASSET_FIELD_NAMES.has(baseName);
 }
 
 function linkAuchanTicketFieldsToItilForm() {
@@ -278,6 +279,9 @@ function getAuchanTicketFieldValue(el) {
     if (!$el.length) {
         return '';
     }
+    if ($el.is('input[type="checkbox"]')) {
+        return $el.is(':checked') ? String($el.val() ?? '') : '';
+    }
     if ($el.is('select')) {
         const raw = $el.val();
         if (raw === null || raw === undefined) {
@@ -287,6 +291,114 @@ function getAuchanTicketFieldValue(el) {
     }
     const value = $el.val();
     return value === null || value === undefined ? '' : String(value);
+}
+
+function normalizeAuchanFieldBaseName(name) {
+    if (typeof name !== 'string' || name === '') {
+        return '';
+    }
+    return name.endsWith('[]') ? name.slice(0, -2) : name;
+}
+
+function getSelectedReplacedPartIds($scope) {
+    const ids = [];
+    ($scope || window.jQuery('#auchan-ticket-fields'))
+        .find('input[name="auchan_replaced_parts[]"]:checked')
+        .each(function () {
+            const id = parseInt(window.jQuery(this).val(), 10);
+            if (id > 0) {
+                ids.push(id);
+            }
+        });
+    return ids;
+}
+
+function getAllowedPartsForCategory(catId) {
+    const cfg = window.AUCHAN_TICKET_FORM;
+    const map = cfg && cfg.partsByCategory ? cfg.partsByCategory : {};
+    const key = String(parseInt(catId, 10) || 0);
+    const list = map[key] || map[parseInt(catId, 10)] || [];
+    return Array.isArray(list) ? list.map(function (v) {
+        return parseInt(v, 10);
+    }).filter(function (v) {
+        return v > 0;
+    }) : [];
+}
+
+function applyAuchanReplacedPartsVisibility(preferredCatId) {
+    const $scope = window.jQuery('#auchan-ticket-fields');
+    if (!$scope.length) {
+        return;
+    }
+    const catSelect = ticketCategorySelect();
+    const catId = preferredCatId !== undefined && preferredCatId !== null
+        ? preferredCatId
+        : (catSelect ? catSelect.value : '');
+    const allowed = getAllowedPartsForCategory(catId);
+    const allowedSet = {};
+    allowed.forEach(function (id) {
+        allowedSet[id] = true;
+    });
+
+    let visibleCount = 0;
+    $scope.find('.auchan-replaced-part-item').each(function () {
+        const $item = window.jQuery(this);
+        const partId = parseInt($item.attr('data-part-id'), 10);
+        const visible = !!allowedSet[partId];
+        $item.toggleClass('d-none', !visible);
+        if (!visible) {
+            $item.find('input[type="checkbox"]').prop('checked', false);
+        } else {
+            visibleCount += 1;
+        }
+    });
+    $scope.find('.auchan-replaced-parts-empty').toggleClass('d-none', visibleCount > 0);
+}
+
+function handleAuchanCategoryChangeForReplacedParts(newCatId, previousCatId) {
+    const $scope = window.jQuery('#auchan-ticket-fields');
+    if (!$scope.length) {
+        applyAuchanReplacedPartsVisibility(newCatId);
+        return true;
+    }
+
+    const selected = getSelectedReplacedPartIds($scope);
+    if (selected.length === 0) {
+        applyAuchanReplacedPartsVisibility(newCatId);
+        return true;
+    }
+
+    const allowed = getAllowedPartsForCategory(newCatId);
+    const allowedSet = {};
+    allowed.forEach(function (id) {
+        allowedSet[id] = true;
+    });
+    const incompatible = selected.filter(function (id) {
+        return !allowedSet[id];
+    });
+
+    if (incompatible.length === 0) {
+        applyAuchanReplacedPartsVisibility(newCatId);
+        return true;
+    }
+
+    const cfg = window.AUCHAN_TICKET_FORM;
+    const message = (cfg && cfg.categoryChangeWarning)
+        ? cfg.categoryChangeWarning
+        : 'Some selected replaced parts are not available for the new category and will be cleared. Continue?';
+    if (!window.confirm(message)) {
+        const catSelect = ticketCategorySelect();
+        if (catSelect && previousCatId !== undefined && previousCatId !== null) {
+            const $cat = window.jQuery(catSelect);
+            catSelect.dataset.auchanIgnoreCategoryChange = '1';
+            $cat.val(String(previousCatId)).trigger('change');
+            delete catSelect.dataset.auchanIgnoreCategoryChange;
+        }
+        return false;
+    }
+
+    applyAuchanReplacedPartsVisibility(newCatId);
+    return true;
 }
 
 function shouldIncludeAuchanTicketField(name, value) {
@@ -305,6 +417,7 @@ function shouldIncludeAuchanTicketField(name, value) {
 
 function collectAuchanTicketFieldValues() {
     const values = {};
+    const replacedParts = [];
     window.jQuery('#auchan-ticket-fields').find('input, select, textarea').each(function () {
         const $el = window.jQuery(this);
         const name = $el.attr('name');
@@ -314,18 +427,29 @@ function collectAuchanTicketFieldValues() {
         if ($el.attr('data-auchan-computed')) {
             return;
         }
-        if (AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
+        const baseName = normalizeAuchanFieldBaseName(name);
+        if (AUCHAN_COMPUTED_FIELD_NAMES.has(baseName) || AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
             return;
         }
         if ($el.attr('type') === 'file') {
             return;
         }
-        const value = getAuchanTicketFieldValue(this);
-        if (!shouldIncludeAuchanTicketField(name, value)) {
+        if (baseName === 'auchan_replaced_parts') {
+            if ($el.is('input[type="checkbox"]') && $el.is(':checked')) {
+                replacedParts.push(String($el.val() ?? ''));
+            }
             return;
         }
-        values[name] = value;
+        const value = getAuchanTicketFieldValue(this);
+        if (!shouldIncludeAuchanTicketField(baseName, value)) {
+            return;
+        }
+        values[baseName] = value;
     });
+    if (window.jQuery('#auchan-ticket-fields input[name="auchan_replaced_parts_present"]').length) {
+        values.auchan_replaced_parts_present = '1';
+        values['auchan_replaced_parts[]'] = replacedParts;
+    }
     return values;
 }
 
@@ -337,7 +461,14 @@ function appendAuchanTicketFieldsToPayload(data) {
             if (value === null || value === undefined) {
                 return;
             }
-            data.set(name, Array.isArray(value) ? value.join(',') : String(value));
+            if (Array.isArray(value)) {
+                data.delete(name);
+                value.forEach(function (entry) {
+                    data.append(name, String(entry));
+                });
+                return;
+            }
+            data.set(name, String(value));
         });
         return data;
     }
@@ -348,7 +479,14 @@ function appendAuchanTicketFieldsToPayload(data) {
             if (value === null || value === undefined) {
                 return;
             }
-            params.set(name, Array.isArray(value) ? value.join(',') : String(value));
+            params.delete(name);
+            if (Array.isArray(value)) {
+                value.forEach(function (entry) {
+                    params.append(name, String(entry));
+                });
+                return;
+            }
+            params.set(name, String(value));
         });
         return params.toString();
     }
@@ -415,14 +553,29 @@ function syncAuchanFieldsToForm($form, $scope, syncClass, nameFilter) {
     const syncedNames = new Set();
 
     function appendHidden(name, value) {
-        if (!name || syncedNames.has(name)) {
+        if (!name) {
             return;
         }
         if (value === null || value === undefined) {
             return;
         }
         if (Array.isArray(value)) {
-            value = value.join(',');
+            if (syncedNames.has(name)) {
+                return;
+            }
+            syncedNames.add(name);
+            value.forEach(function (entry) {
+                $('<input>', {
+                    type: 'hidden',
+                    name: name,
+                    value: entry,
+                    class: syncClass,
+                }).appendTo($form);
+            });
+            return;
+        }
+        if (syncedNames.has(name)) {
+            return;
         }
         const text = String(value).trim();
         if (text === '' && !name.startsWith('_date_')) {
@@ -440,6 +593,9 @@ function syncAuchanFieldsToForm($form, $scope, syncClass, nameFilter) {
         }).appendTo($form);
     }
 
+    const replacedParts = [];
+    let hasReplacedPartsField = false;
+
     $scope.find('input, select, textarea').each(function () {
         const $el = $(this);
         const name = $el.attr('name');
@@ -449,10 +605,24 @@ function syncAuchanFieldsToForm($form, $scope, syncClass, nameFilter) {
         if ($el.attr('data-auchan-computed')) {
             return;
         }
-        if (AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
+        const baseName = normalizeAuchanFieldBaseName(name);
+        if (AUCHAN_COMPUTED_FIELD_NAMES.has(baseName) || AUCHAN_COMPUTED_FIELD_NAMES.has(name)) {
             return;
         }
         if ($el.attr('type') === 'file') {
+            return;
+        }
+
+        if (baseName === 'auchan_replaced_parts') {
+            hasReplacedPartsField = true;
+            if ($el.is('input[type="checkbox"]') && $el.is(':checked') && !$el.is(':disabled')) {
+                replacedParts.push(String($el.val() ?? ''));
+            }
+            return;
+        }
+        if (baseName === 'auchan_replaced_parts_present') {
+            hasReplacedPartsField = true;
+            appendHidden(baseName, '1');
             return;
         }
 
@@ -474,6 +644,11 @@ function syncAuchanFieldsToForm($form, $scope, syncClass, nameFilter) {
 
         appendHidden(name, value);
     });
+
+    if (hasReplacedPartsField && filter('auchan_replaced_parts[]')) {
+        appendHidden('auchan_replaced_parts_present', '1');
+        appendHidden('auchan_replaced_parts[]', replacedParts);
+    }
 }
 
 function syncAuchanTicketFieldsToForm($form) {
@@ -565,6 +740,11 @@ function initAuchanCustomFields() {
     linkAuchanTicketFieldsToItilForm();
     applyAuchanLabourVisibility();
     applyAuchanTicketScopeVisibility();
+    applyAuchanReplacedPartsVisibility();
+    const catSelect = ticketCategorySelect();
+    if (catSelect) {
+        catSelect.dataset.auchanPrevCategory = String(catSelect.value || '');
+    }
     $('#auchan-ticket-fields').each(function () {
         refreshAuchanTicketCalculations($(this));
     });
@@ -583,7 +763,21 @@ $(document).on(
     'change select2:select select2:clear select2:unselect',
     'select[name="itilcategories_id"]',
     function () {
+        if (this.dataset.auchanIgnoreCategoryChange === '1') {
+            applyAuchanTicketScopeVisibility();
+            applyAuchanReplacedPartsVisibility(this.value);
+            return;
+        }
+        const previous = this.dataset.auchanPrevCategory || '';
+        const next = String(this.value || '');
+        const accepted = handleAuchanCategoryChangeForReplacedParts(next, previous);
+        if (!accepted) {
+            applyAuchanTicketScopeVisibility();
+            return;
+        }
+        this.dataset.auchanPrevCategory = next;
         applyAuchanTicketScopeVisibility();
+        applyAuchanReplacedPartsVisibility(next);
     }
 );
 

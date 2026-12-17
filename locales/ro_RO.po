@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: auchanequipment\n"
-"POT-Creation-Date: 2026-10-30 09:51+0000\n"
-"PO-Revision-Date: 2026-10-30 09:51+0000\n"
+"POT-Creation-Date: 2026-12-17 13:39+0000\n"
+"PO-Revision-Date: 2026-12-17 13:39+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -119,6 +119,15 @@ msgstr "Comentariu"
 
 msgid "Configuration warning"
 msgstr "Avertisment configurare"
+
+msgid ""
+"Configure which replaced parts are available on the ticket form for each "
+"category. Manage the global parts list separately, then assign parts per "
+"category."
+msgstr ""
+"Configurați ce piese înlocuite sunt disponibile pe formularul tichetului "
+"pentru fiecare categorie. Gestionați lista globală de piese separat, apoi "
+"atribuiți piesele pe categorie."
 
 msgid ""
 "Copied legacy assets into public/. Reload this page and retest the URLs "
@@ -358,6 +367,9 @@ msgstr "MTBF (timp mediu între defecțiuni)"
 msgid "MTTR (Mean Time To Repair)"
 msgstr "MTTR (timp mediu de reparație)"
 
+msgid "Manage replaced parts list"
+msgstr "Gestionați lista de piese înlocuite"
+
 msgid "Manager (user)"
 msgstr "Manager (utilizator)"
 
@@ -394,6 +406,16 @@ msgstr "Nu s-au găsit rânduri de date în CSV (doar antetul sau linii goale)."
 msgid "No messages for the last import."
 msgstr "Niciun mesaj pentru ultimul import."
 
+msgid "No replaced parts are configured for this category."
+msgstr "Nu sunt configurate piese înlocuite pentru această categorie."
+
+msgid "No replaced parts are configured."
+msgstr "Nu sunt configurate piese înlocuite."
+
+msgid "No replaced parts are configured. Add parts to the list first."
+msgstr ""
+"Nu sunt configurate piese înlocuite. Adăugați mai întâi piese în listă."
+
 msgid "No tickets linked to this equipment."
 msgstr "Niciun tichet asociat acestui echipament."
 
@@ -424,6 +446,9 @@ msgstr "Nume partener"
 
 msgid "Please choose a CSV file."
 msgstr "Vă rugăm să alegeți un fișier CSV."
+
+msgid "Please select a category."
+msgstr "Vă rugăm să selectați o categorie."
 
 msgid "Plugin PHP dir (GLPI)"
 msgstr "Director PHP modul (GLPI)"
@@ -472,6 +497,15 @@ msgstr ""
 "Costurile de reparație depășesc pragul configurat de înlocuire. Luați în "
 "considerare înlocuirea acestui echipament."
 
+msgid "Replaced parts"
+msgstr "Piese înlocuite"
+
+msgid "Replaced parts by category"
+msgstr "Piese înlocuite pe categorie"
+
+msgid "Replaced parts for category saved."
+msgstr "Piesele înlocuite pentru categorie au fost salvate."
+
 msgid "Replacement threshold (%)"
 msgstr "Prag înlocuire (%)"
 
@@ -498,6 +532,9 @@ msgstr "Salvați notificările manager"
 
 msgid "Save mappings"
 msgstr "Salvați mapările"
+
+msgid "Save replaced parts for category"
+msgstr "Salvați piesele înlocuite pentru categorie"
 
 msgid "Save service card settings"
 msgstr "Salvați setările fișei service"
@@ -563,6 +600,13 @@ msgstr "Ignorate"
 
 msgid "Solved"
 msgstr "Rezolvat"
+
+msgid ""
+"Some selected replaced parts are not available for the new category and will"
+" be cleared. Continue?"
+msgstr ""
+"Unele piese înlocuite selectate nu sunt disponibile pentru noua categorie și"
+" vor fi eliminate. Continuați?"
 
 msgid "Source file"
 msgstr "Fișier sursă"
@@ -697,6 +741,12 @@ msgid_plural "Positions"
 msgstr[0] "Poziție"
 msgstr[1] "Poziții"
 msgstr[2] "Poziții"
+
+msgid "Replaced part"
+msgid_plural "Replaced parts"
+msgstr[0] "Piesă înlocuită"
+msgstr[1] "Piese înlocuite"
+msgstr[2] "Piese înlocuite"
 
 msgid "Resolution type"
 msgid_plural "Resolution types"

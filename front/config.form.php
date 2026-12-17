@@ -106,6 +106,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     }
 
+    if (isset($_POST['save_category_replaced_parts'])) {
+        $categoryId = (int) ($_POST['replaced_parts_category_id'] ?? 0);
+        $partIds = isset($_POST['replaced_parts']) && is_array($_POST['replaced_parts'])
+            ? $_POST['replaced_parts']
+            : [];
+        if ($categoryId <= 0) {
+            Session::addMessageAfterRedirect(
+                __('Please select a category.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            PluginAuchanequipmentCategoryreplacedpart::savePartsForCategory($categoryId, $partIds);
+            Session::addMessageAfterRedirect(
+                __('Replaced parts for category saved.', 'auchanequipment'),
+                true,
+                INFO
+            );
+        }
+        Html::redirect($config_url);
+        exit;
+    }
+
 
 
     if (isset($_POST['save_far_csv_mappings'])) {
@@ -253,6 +276,16 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 
+$allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
+$replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
+$replacedPartsManageUrl = $CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/replacedpart.php';
+$selectedReplacedPartsCategory = 0;
+if ($monitored !== []) {
+    $selectedReplacedPartsCategory = (int) $monitored[0];
+} elseif ($allCategories !== []) {
+    $selectedReplacedPartsCategory = (int) array_key_first($allCategories);
+}
+
 TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig', [
 
     'missing_public_assets' => PluginAuchanequipmentPublicassets::getMissingFiles(),
@@ -274,11 +307,15 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
 
     'import_action_url'  => $config_url,
 
+    'replaced_parts_action_url' => $config_url,
+
     'sn_csrf_token'      => Session::getNewCSRFToken(),
 
     'manager_csrf_token' => Session::getNewCSRFToken(),
 
     'import_csrf_token'  => Session::getNewCSRFToken(),
+
+    'replaced_parts_csrf_token' => Session::getNewCSRFToken(),
 
     'monitored_ids'      => $monitored,
 
@@ -287,6 +324,14 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
     'all_users'          => PluginAuchanequipmentCategorymanager::getActiveUsersWithEmail(),
 
     'manager_rows'       => PluginAuchanequipmentCategorymanager::getMappingsForForm(),
+
+    'all_replaced_parts' => $allReplacedParts,
+
+    'replaced_parts_by_category' => $replacedPartsByCategory,
+
+    'replaced_parts_manage_url' => $replacedPartsManageUrl,
+
+    'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
 
     'active_entity_id'   => $activeEntityId,
     'active_entity_name' => $activeEntityName,

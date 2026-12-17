@@ -12,3 +12,31 @@
 #auchan-ticket-fields .required {
     color: var(--tblr-danger, #d63939);
 }
+
+.auchan-replaced-parts-box {
+    max-height: 16rem;
+    overflow: auto;
+    background: var(--tblr-bg-surface, #fff);
+}
+
+.auchan-replaced-parts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem 1rem;
+}
+
+.auchan-replaced-parts-grid .form-check {
+    margin: 0;
+    min-width: 0;
+}
+
+.auchan-replaced-part-item.d-none,
+.auchan-replaced-parts-empty.d-none {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+    .auchan-replaced-parts-grid {
+        grid-template-columns: 1fr;
+    }
+}

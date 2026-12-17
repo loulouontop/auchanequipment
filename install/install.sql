@@ -115,3 +115,37 @@ CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_ticketinterventions` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `tickets_id` (`tickets_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_replacedparts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `name` VARCHAR(255) NOT NULL DEFAULT '',
+    `comment` TEXT DEFAULT NULL,
+    `date_creation` TIMESTAMP NULL DEFAULT NULL,
+    `date_mod` TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    KEY `name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_categoryreplacedparts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `itilcategories_id` INT UNSIGNED NOT NULL DEFAULT 0,
+    `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
+    `date_creation` TIMESTAMP NULL DEFAULT NULL,
+    `date_mod` TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `category_part` (`itilcategories_id`, `replacedparts_id`),
+    KEY `itilcategories_id` (`itilcategories_id`),
+    KEY `replacedparts_id` (`replacedparts_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `glpi_plugin_auchanequipment_ticketreplacedparts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
+    `replacedparts_id` INT UNSIGNED NOT NULL DEFAULT 0,
+    `date_creation` TIMESTAMP NULL DEFAULT NULL,
+    `date_mod` TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `ticket_part` (`tickets_id`, `replacedparts_id`),
+    KEY `tickets_id` (`tickets_id`),
+    KEY `replacedparts_id` (`replacedparts_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
