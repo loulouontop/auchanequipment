@@ -4,7 +4,7 @@ For developers maintaining the plugin. Functional behaviour is in the [User](use
 
 **Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (`ticket-sn.js`, `form-sn.js`, `custom-fields.js`).
 
-**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.0.7**).
+**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.1.0**).
 
 ---
 
@@ -129,6 +129,18 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | | `name` | varchar(255) | Display name |
 | | `comment` | varchar | Code: `internal` or `external` |
 | | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_replacedparts` | `id` | int | Primary key |
+| | `name` | varchar(255) | Part label |
+| | `comment` | text | Optional note |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_categoryreplacedparts` | `id` | int | Primary key |
+| | `itilcategories_id` | int | ITIL category |
+| | `replacedparts_id` | int | Part from catalog |
+| | `date_creation`, `date_mod` | timestamp | Audit |
+| `glpi_plugin_auchanequipment_ticketreplacedparts` | `id` | int | Primary key |
+| | `tickets_id` | int | Ticket |
+| | `replacedparts_id` | int | Selected part |
+| | `date_creation`, `date_mod` | timestamp | Audit |
 | `glpi_plugin_auchanequipment_warrantyanswers` | `id` | int | Primary key |
 | | `name` | varchar(255) | Yes / No label |
 | | `comment` | varchar | Code: `1` or `0` |
@@ -173,6 +185,19 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | `glpi_states` | `id`, `name` | Asset state (Under Repair / In Service) |
 | `glpi_solutiontypes` | `id`, `name` | Native solution types (ticket intervention dropdown) |
 | `glpi_itilcategories` | `id`, `name` | Ticket category |
+
+### 3.3 Replaced parts (Power BI)
+
+| UI / form | Storage |
+|-----------|---------|
+| Ticket field label | **Replaced parts** (`__('Replaced parts')`) |
+| Ticket POST field | `auchan_replaced_parts[]` |
+| Catalog table | `glpi_plugin_auchanequipment_replacedparts` (`id`, `name`) |
+| Category mapping | `glpi_plugin_auchanequipment_categoryreplacedparts` (`itilcategories_id`, `replacedparts_id`) |
+| Ticket selections | `glpi_plugin_auchanequipment_ticketreplacedparts` (`tickets_id`, `replacedparts_id`) |
+
+Join path for reports: `glpi_tickets.id` → `ticketreplacedparts.tickets_id` → `replacedparts.id` / `name`.  
+Category allow-list: `glpi_itilcategories.id` → `categoryreplacedparts.itilcategories_id` → `replacedparts`.
 
 ---
 
@@ -287,6 +312,7 @@ sequenceDiagram
 - Rendered in `post_item_form` after separator `Tickethook::renderTechnicianSeparator` (existing tickets, central UI).
 - **Resolution type:** Incident tickets only (all categories); plugin dropdown; mandatory only on solve / add solution (not forms/helpdesk, not Requests).
 - **Solution type / labour / costs:** `#auchan-ticket-intervention-scope`, only for plugin-monitored categories (toggled by JS on category change).
+- **Replaced parts:** checkbox multi-select in the intervention scope; options come from `categoryreplacedparts` for the current ITIL category; category changes warn before clearing incompatible selections (`custom-fields.js` + `AUCHAN_TICKET_FORM.partsByCategory`).
 - Closure: resolution for Incidents; solution/labour only when monitored.
 
 ---

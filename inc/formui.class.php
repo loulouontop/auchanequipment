@@ -10,6 +10,7 @@ class PluginAuchanequipmentFormui
     public const RESOLUTIONTYPE_FIELD_NAME   = 'auchan_resolutiontypes_id';
     public const LABOURTYPE_FIELD_NAME       = 'auchan_labourtypes_id';
     public const WARRANTYANSWER_FIELD_NAME   = 'auchan_warrantyanswers_id';
+    public const REPLACEDPARTS_FIELD_NAME    = 'auchan_replaced_parts';
 
     /** @return list<string> */
     public static function getSupportedAssetItemtypes(): array
@@ -608,6 +609,81 @@ class PluginAuchanequipmentFormui
             $map[(int) $row['id']] = trim((string) ($row['comment'] ?? ''));
         }
         return $map;
+    }
+
+    /**
+     * Multi-select checkbox group for replaced parts (filtered by category in JS).
+     *
+     * @param array<int, string> $allParts id => name
+     * @param int[] $selectedIds
+     * @param int[] $visibleIds parts allowed for the current category (empty = hide all)
+     * @return array{html: string, field_id: string}
+     */
+    public static function renderReplacedPartsCheckboxGroup(
+        array $allParts,
+        array $selectedIds,
+        array $visibleIds,
+        bool $canedit
+    ): array {
+        $fieldId = 'auchan_replaced_parts_box';
+        $selectedSet = array_fill_keys(array_map('intval', $selectedIds), true);
+        $visibleSet = array_fill_keys(array_map('intval', $visibleIds), true);
+
+        $html = '<input type="hidden" name="'
+            . htmlescape(PluginAuchanequipmentTicketreplacedpart::PRESENT_FIELD_NAME)
+            . '" value="1">';
+        $html .= '<div id="' . htmlescape($fieldId)
+            . '" class="auchan-replaced-parts-box border rounded p-2"'
+            . ' data-auchan-replaced-parts="1">';
+
+        if ($allParts === []) {
+            $html .= '<p class="mb-0 text-muted small">'
+                . htmlescape(__('No replaced parts are configured.', 'auchanequipment'))
+                . '</p>';
+        } else {
+            $html .= '<div class="auchan-replaced-parts-grid">';
+            foreach ($allParts as $partId => $label) {
+                $partId = (int) $partId;
+                $inputId = 'auchan_replaced_part_' . $partId;
+                $isVisible = isset($visibleSet[$partId]);
+                $isChecked = isset($selectedSet[$partId]);
+                $itemClass = 'form-check auchan-replaced-part-item';
+                if (!$isVisible) {
+                    $itemClass .= ' d-none';
+                }
+                $html .= '<div class="' . htmlescape($itemClass) . '" data-part-id="' . $partId . '">';
+                $attrs = [
+                    'type'  => 'checkbox',
+                    'class' => 'form-check-input',
+                    'name'  => PluginAuchanequipmentTicketreplacedpart::FIELD_NAME . '[]',
+                    'id'    => $inputId,
+                    'value' => (string) $partId,
+                ];
+                if ($isChecked) {
+                    $attrs['checked'] = 'checked';
+                }
+                if (!$canedit) {
+                    $attrs['disabled'] = 'disabled';
+                }
+                $html .= '<input ' . self::attrsToString($attrs) . '>';
+                $html .= '<label class="form-check-label" for="' . htmlescape($inputId) . '">'
+                    . htmlescape((string) $label)
+                    . '</label>';
+                $html .= '</div>';
+            }
+            $html .= '</div>';
+            $html .= '<p class="auchan-replaced-parts-empty mb-0 text-muted small'
+                . ($visibleIds === [] ? '' : ' d-none') . '">'
+                . htmlescape(__('No replaced parts are configured for this category.', 'auchanequipment'))
+                . '</p>';
+        }
+
+        $html .= '</div>';
+
+        return [
+            'html'     => $html,
+            'field_id' => $fieldId,
+        ];
     }
 
     /**

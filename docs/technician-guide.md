@@ -87,6 +87,7 @@ Separator: `--- Reserved for technician ---`.
 | **Resolution type** | **Incident** tickets only (all categories) | Plugin dropdown (Tip de rezolvare); mandatory only when solving or adding a solution |
 | **Solution type** | Plugin-selected (monitored) categories | Native GLPI solution types |
 | **Labour type** | Monitored categories | **Internal** or **External** |
+| **Replaced parts** | Monitored categories | Multi-select of parts configured for the ticket category; changing category may clear incompatible selections. Stored in `glpi_plugin_auchanequipment_ticketreplacedparts` (`tickets_id`, `replacedparts_id`); labels in `glpi_plugin_auchanequipment_replacedparts.name` |
 | **Covered by warranty** | Monitored categories | Yes / No |
 | **Total cost** | Monitored categories | Computed, read-only — used on the **service card** |
 

@@ -51,7 +51,13 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         global $DB;
 
         $ticketsId = (int) $item->getID();
-        if ($ticketsId <= 0 || !$DB->tableExists(self::getTable())) {
+        if ($ticketsId <= 0) {
+            return;
+        }
+
+        PluginAuchanequipmentTicketreplacedpart::deleteForTicket($ticketsId);
+
+        if (!$DB->tableExists(self::getTable())) {
             return;
         }
 
@@ -190,6 +196,11 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             return true;
         }
 
+        $replacedParts = PluginAuchanequipmentTicketreplacedpart::extractPartIdsFromPost($post);
+        if ($replacedParts !== null && $replacedParts !== []) {
+            return true;
+        }
+
         foreach ([
             'auchan_parts_supplier',
             'auchan_parts_product_code',
@@ -259,6 +270,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
             if (in_array($key, $stringKeys, true) && array_key_exists($key, $post)) {
                 $base[$key] = trim((string) $value);
             }
+        }
+
+        $replacedParts = PluginAuchanequipmentTicketreplacedpart::extractPartIdsFromPost($post);
+        if ($replacedParts !== null) {
+            $base[PluginAuchanequipmentTicketreplacedpart::FIELD_NAME] = $replacedParts;
+            $base[PluginAuchanequipmentTicketreplacedpart::PRESENT_FIELD_NAME] = 1;
         }
 
         return $base;
@@ -346,10 +363,30 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
         $obj = new self();
         if ($existing !== []) {
             $data['id'] = (int) $existing['id'];
-            return (bool) $obj->update($data);
+            $ok = (bool) $obj->update($data);
+        } else {
+            $ok = (bool) $obj->add($data);
         }
 
-        return (bool) $obj->add($data);
+        if ($ok) {
+            $partIds = PluginAuchanequipmentTicketreplacedpart::extractPartIdsFromPost($post);
+            if ($partIds !== null) {
+                $categoryId = (int) ($post['itilcategories_id'] ?? 0);
+                if ($categoryId <= 0) {
+                    $ticket = new Ticket();
+                    if ($ticket->getFromDB($ticketsId)) {
+                        $categoryId = (int) ($ticket->fields['itilcategories_id'] ?? 0);
+                    }
+                }
+                PluginAuchanequipmentTicketreplacedpart::saveForTicket(
+                    $ticketsId,
+                    $partIds,
+                    $categoryId
+                );
+            }
+        }
+
+        return $ok;
     }
 
     /**
@@ -435,6 +472,12 @@ class PluginAuchanequipmentTicketintervention extends CommonDBTM
                 }
             }
             $post[$postKey] = $value;
+        }
+
+        $savedParts = PluginAuchanequipmentTicketreplacedpart::getPartIdsForTicket($ticketsId);
+        if ($savedParts !== []) {
+            $post[PluginAuchanequipmentTicketreplacedpart::FIELD_NAME] = $savedParts;
+            $post[PluginAuchanequipmentTicketreplacedpart::PRESENT_FIELD_NAME] = 1;
         }
 
         return $post;
@@ -843,6 +886,22 @@ JS
         );
 
         echo '</div>';
+
+        $categoryId = PluginAuchanequipmentFormui::getTicketItilCategoryId($ticket);
+        $allParts = PluginAuchanequipmentReplacedpart::getAllParts();
+        $selectedPartIds = PluginAuchanequipmentTicketreplacedpart::getPartIdsForTicket((int) $ticket->getID());
+        $visiblePartIds = PluginAuchanequipmentCategoryreplacedpart::getPartIdsForCategory($categoryId);
+        $replacedParts = PluginAuchanequipmentFormui::renderReplacedPartsCheckboxGroup(
+            $allParts,
+            $selectedPartIds,
+            $visiblePartIds,
+            $canedit
+        );
+        PluginAuchanequipmentFormui::renderGlpiFieldRow(
+            __('Replaced parts', 'auchanequipment'),
+            $replacedParts['html'],
+            ['field_id' => $replacedParts['field_id'], 'row_class' => 'auchan-replaced-parts-row']
+        );
 
         // Total cost only after a labour type is selected (internal or external).
         $totalCostClass = 'auchan-total-cost w-100';

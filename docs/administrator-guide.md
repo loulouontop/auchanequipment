@@ -148,6 +148,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | **Solution type** | Ticket intervention — plugin-selected (monitored) categories |
 | **Labour type** | `internal` / `external` |
 | **Warranty answer** | Yes / No for covered by warranty |
+| **Replaced part** | Catalog of parts technicians can mark as replaced; assign per ITIL category in plugin config |
 
 ---
 
@@ -199,6 +200,54 @@ Opening `sncheck.php` without `?sn=` returns `{"ok":false,"reason":"empty"}` —
 | `glpi_plugin_auchanequipment_solutiontypes` | Solution types |
 | `glpi_plugin_auchanequipment_labourtypes` | Labour types |
 | `glpi_plugin_auchanequipment_warrantyanswers` | Warranty yes/no |
+| `glpi_plugin_auchanequipment_replacedparts` | Replaced parts catalog |
+| `glpi_plugin_auchanequipment_categoryreplacedparts` | Category → replaced parts |
+| `glpi_plugin_auchanequipment_ticketreplacedparts` | Ticket → selected replaced parts |
+
+### 7.1 Replaced parts — Power BI / reporting
+
+Use these tables and columns when building reports (Power BI, SQL, exports).
+
+| Table | Column | Meaning |
+|-------|--------|---------|
+| `glpi_plugin_auchanequipment_replacedparts` | `id` | Part id |
+| | `name` | Part label shown on the ticket form (e.g. Battery) |
+| `glpi_plugin_auchanequipment_categoryreplacedparts` | `itilcategories_id` | GLPI ITIL category id (`glpi_itilcategories.id`) |
+| | `replacedparts_id` | Part id allowed for that category |
+| `glpi_plugin_auchanequipment_ticketreplacedparts` | `tickets_id` | Ticket id (`glpi_tickets.id`) |
+| | `replacedparts_id` | Part selected on that ticket |
+
+**Ticket form field name (POST):** `auchan_replaced_parts[]` (multi-select checkboxes).
+
+**Useful joins**
+
+```sql
+-- Parts selected on each ticket (with labels)
+SELECT
+    t.id AS tickets_id,
+    t.name AS ticket_title,
+    p.id AS replacedparts_id,
+    p.name AS replaced_part_name
+FROM glpi_plugin_auchanequipment_ticketreplacedparts trp
+INNER JOIN glpi_tickets t
+    ON t.id = trp.tickets_id
+INNER JOIN glpi_plugin_auchanequipment_replacedparts p
+    ON p.id = trp.replacedparts_id;
+
+-- Parts configured per category
+SELECT
+    c.id AS itilcategories_id,
+    c.completename AS category_name,
+    p.id AS replacedparts_id,
+    p.name AS replaced_part_name
+FROM glpi_plugin_auchanequipment_categoryreplacedparts crp
+INNER JOIN glpi_itilcategories c
+    ON c.id = crp.itilcategories_id
+INNER JOIN glpi_plugin_auchanequipment_replacedparts p
+    ON p.id = crp.replacedparts_id;
+```
+
+Parts are added manually in plugin config (Add / Edit / Remove). There is no automatic default catalog.
 
 ---
 

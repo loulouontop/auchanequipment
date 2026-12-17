@@ -24,7 +24,7 @@ plugin_auchanequipment_bootstrap();
 
 
 
-global $CFG_GLPI;
+global $CFG_GLPI, $DB;
 
 
 
@@ -104,6 +104,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         exit;
 
+    }
+
+    if (isset($_POST['add_replaced_part'])) {
+        $name = trim((string) ($_POST['new_replaced_part_name'] ?? ''));
+        if ($name === '') {
+            Session::addMessageAfterRedirect(
+                __('Please enter a part name.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            $partId = PluginAuchanequipmentReplacedpart::addPartByName($name);
+            Session::addMessageAfterRedirect(
+                $partId > 0
+                    ? __('Replaced part added.', 'auchanequipment')
+                    : __('Could not add the replaced part.', 'auchanequipment'),
+                true,
+                $partId > 0 ? INFO : ERROR
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
+    if (isset($_POST['update_replaced_part'])) {
+        $partId = (int) ($_POST['replaced_part_id'] ?? 0);
+        $name = trim((string) ($_POST['replaced_part_name'] ?? ''));
+        if ($name === '') {
+            Session::addMessageAfterRedirect(
+                __('Please enter a part name.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            $ok = PluginAuchanequipmentReplacedpart::renamePartById($partId, $name);
+            Session::addMessageAfterRedirect(
+                $ok
+                    ? __('Replaced part updated.', 'auchanequipment')
+                    : __('Could not update the replaced part.', 'auchanequipment'),
+                true,
+                $ok ? INFO : ERROR
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
+    if (isset($_POST['delete_replaced_part'])) {
+        $partId = (int) ($_POST['delete_replaced_part'] ?? 0);
+        $ok = PluginAuchanequipmentReplacedpart::deletePartById($partId);
+        Session::addMessageAfterRedirect(
+            $ok
+                ? __('Replaced part removed.', 'auchanequipment')
+                : __('Could not remove the replaced part.', 'auchanequipment'),
+            true,
+            $ok ? INFO : ERROR
+        );
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
+    if (isset($_POST['save_category_replaced_parts'])) {
+        $categoryId = (int) ($_POST['replaced_parts_category_id'] ?? 0);
+        $partIds = isset($_POST['replaced_parts']) && is_array($_POST['replaced_parts'])
+            ? $_POST['replaced_parts']
+            : [];
+        if ($categoryId <= 0) {
+            Session::addMessageAfterRedirect(
+                __('Please select a category.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            PluginAuchanequipmentCategoryreplacedpart::savePartsForCategory($categoryId, $partIds);
+            Session::addMessageAfterRedirect(
+                __('Replaced parts for category saved.', 'auchanequipment'),
+                true,
+                INFO
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
     }
 
 
@@ -253,6 +335,23 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 
+PluginAuchanequipmentReplacedpart::ensureSchema();
+$replacedPartsTableExists = $DB->tableExists(PluginAuchanequipmentReplacedpart::getTable());
+$allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
+$replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
+$selectedReplacedPartsCategory = 0;
+if ($monitored !== []) {
+    $selectedReplacedPartsCategory = (int) $monitored[0];
+} elseif ($allCategories !== []) {
+    $selectedReplacedPartsCategory = (int) array_key_first($allCategories);
+}
+if (!$replacedPartsTableExists) {
+    $configWarnings[] = __(
+        'Replaced parts table is missing. Reload this page. If it persists, check plugin_auchanequipment.log.',
+        'auchanequipment'
+    );
+}
+
 TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig', [
 
     'missing_public_assets' => PluginAuchanequipmentPublicassets::getMissingFiles(),
@@ -274,11 +373,15 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
 
     'import_action_url'  => $config_url,
 
+    'replaced_parts_action_url' => $config_url,
+
     'sn_csrf_token'      => Session::getNewCSRFToken(),
 
     'manager_csrf_token' => Session::getNewCSRFToken(),
 
     'import_csrf_token'  => Session::getNewCSRFToken(),
+
+    'replaced_parts_csrf_token' => Session::getNewCSRFToken(),
 
     'monitored_ids'      => $monitored,
 
@@ -287,6 +390,12 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
     'all_users'          => PluginAuchanequipmentCategorymanager::getActiveUsersWithEmail(),
 
     'manager_rows'       => PluginAuchanequipmentCategorymanager::getMappingsForForm(),
+
+    'all_replaced_parts' => $allReplacedParts,
+
+    'replaced_parts_by_category' => $replacedPartsByCategory,
+
+    'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
 
     'active_entity_id'   => $activeEntityId,
     'active_entity_name' => $activeEntityName,

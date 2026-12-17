@@ -8,7 +8,7 @@
  * @copyright 2026 Auchan Romania
  */
 
-define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.0.7');
+define('PLUGIN_AUCHANEQUIPMENT_VERSION', '2.1.0');
 define('PLUGIN_AUCHANEQUIPMENT_MIN_GLPI', '11.0.0');
 define('PLUGIN_AUCHANEQUIPMENT_MAX_GLPI', '11.9.99');
 
@@ -48,6 +48,9 @@ function plugin_auchanequipment_run_maintenance_once(): void
     if ($DB->tableExists('glpi_plugin_auchanequipment_ticketinterventions')) {
         PluginAuchanequipmentTicketintervention::ensureSchema();
     }
+    if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
+        PluginAuchanequipmentReplacedpart::ensureSchema();
+    }
 
     if (class_exists('PluginAuchanequipmentPublicassets', false)
         && PluginAuchanequipmentPublicassets::getMisplacedLegacyFiles() !== []) {
@@ -68,13 +71,16 @@ function plugin_auchanequipment_bootstrap(): void
     foreach ([
         'assetregistry',
         'computerfield',
-        'formui',
         'entityhelper',
         'farcsvconfig',
         'position',
         'resolutiontype',
         'labourtype',
         'warrantyanswer',
+        'replacedpart',
+        'categoryreplacedpart',
+        'ticketreplacedpart',
+        'formui',
         'dropdownseed',
         'ticketintervention',
         'formhook',
@@ -203,6 +209,7 @@ function plugin_init_auchanequipment(): void
     Plugin::registerClass('PluginAuchanequipmentLabourtype');
     Plugin::registerClass('PluginAuchanequipmentWarrantyanswer');
     Plugin::registerClass('PluginAuchanequipmentResolutiontype');
+    Plugin::registerClass('PluginAuchanequipmentReplacedpart');
 
     $PLUGIN_HOOKS['pre_item_form']['auchanequipment'] = [
         'PluginAuchanequipmentFormhook',
