@@ -21,6 +21,10 @@ class PluginAuchanequipmentDropdownseed
                 ['name' => __('No', 'auchanequipment'), 'comment' => '0'],
             ]
         );
+
+        if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
+            PluginAuchanequipmentReplacedpart::seedDefaults();
+        }
     }
 
     /**

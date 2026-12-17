@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: auchanequipment\n"
-"POT-Creation-Date: 2026-12-17 14:04+0000\n"
-"PO-Revision-Date: 2026-12-17 14:04+0000\n"
+"POT-Creation-Date: 2026-12-17 14:20+0000\n"
+"PO-Revision-Date: 2026-12-17 14:20+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -162,6 +162,9 @@ msgstr "Nu s-a putut adăuga piesa înlocuită."
 msgid "Could not remove the replaced part."
 msgstr "Nu s-a putut elimina piesa înlocuită."
 
+msgid "Could not update the replaced part."
+msgstr "Nu s-a putut actualiza piesa înlocuită."
+
 msgid "Covered by warranty"
 msgstr "Acoperit de garanție"
 
@@ -187,6 +190,9 @@ msgstr "Descărcați ultima versiune"
 msgid "Dropdown is not installed. Disable and enable the plugin."
 msgstr ""
 "Lista derulantă nu este instalată. Dezactivați și reactivați pluginul."
+
+msgid "Edit part"
+msgstr "Editați piesa"
 
 msgid "Environment"
 msgstr "Mediu"
@@ -535,6 +541,9 @@ msgstr "Piesa înlocuită a fost adăugată."
 msgid "Replaced part removed."
 msgstr "Piesa înlocuită a fost eliminată."
 
+msgid "Replaced part updated."
+msgstr "Piesa înlocuită a fost actualizată."
+
 msgid "Replaced parts"
 msgstr "Piese înlocuite"
 
@@ -570,6 +579,9 @@ msgstr "Salvați notificările manager"
 
 msgid "Save mappings"
 msgstr "Salvați mapările"
+
+msgid "Save name"
+msgstr "Salvați numele"
 
 msgid "Save replaced parts for category"
 msgstr "Salvați piesele înlocuite pentru categorie"

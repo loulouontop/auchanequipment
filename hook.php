@@ -125,6 +125,7 @@ function plugin_auchanequipment_upgrade($version): bool
     }
     if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
         PluginAuchanequipmentReplacedpart::ensureSchema();
+        PluginAuchanequipmentReplacedpart::seedDefaults();
     }
 
     if (is_readable(__DIR__ . '/inc/computerstatus.class.php')) {

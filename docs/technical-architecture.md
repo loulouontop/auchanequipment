@@ -186,6 +186,19 @@ Table `glpi_plugin_auchanequipment_computerfields` stores extension data for all
 | `glpi_solutiontypes` | `id`, `name` | Native solution types (ticket intervention dropdown) |
 | `glpi_itilcategories` | `id`, `name` | Ticket category |
 
+### 3.3 Replaced parts (Power BI)
+
+| UI / form | Storage |
+|-----------|---------|
+| Ticket field label | **Replaced parts** (`__('Replaced parts')`) |
+| Ticket POST field | `auchan_replaced_parts[]` |
+| Catalog table | `glpi_plugin_auchanequipment_replacedparts` (`id`, `name`) |
+| Category mapping | `glpi_plugin_auchanequipment_categoryreplacedparts` (`itilcategories_id`, `replacedparts_id`) |
+| Ticket selections | `glpi_plugin_auchanequipment_ticketreplacedparts` (`tickets_id`, `replacedparts_id`) |
+
+Join path for reports: `glpi_tickets.id` → `ticketreplacedparts.tickets_id` → `replacedparts.id` / `name`.  
+Category allow-list: `glpi_itilcategories.id` → `categoryreplacedparts.itilcategories_id` → `replacedparts`.
+
 ---
 
 ## 4. Serial number flow

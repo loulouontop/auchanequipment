@@ -43,6 +43,43 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     }
 
     /**
+     * Default catalog from the client mockup (seeded once when the table is empty).
+     *
+     * @return list<string>
+     */
+    public static function getDefaultPartNames(): array
+    {
+        return [
+            'Battery',
+            'Display',
+            'Keyboard',
+            'Touchpad',
+            'Power adapter',
+            'Fan',
+            'Hard drive / SSD',
+            'Memory (RAM)',
+            'Motherboard',
+            'Other',
+            'None',
+        ];
+    }
+
+    /**
+     * Insert default parts only when the catalog is empty (deleted defaults stay deleted).
+     */
+    public static function seedDefaults(): void
+    {
+        self::ensureSchema();
+        if (self::getAllParts() !== []) {
+            return;
+        }
+
+        foreach (self::getDefaultPartNames() as $name) {
+            self::addPartByName($name);
+        }
+    }
+
+    /**
      * Create a part from the plugin config form.
      */
     public static function addPartByName(string $name): int
@@ -68,6 +105,42 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
         $id = $obj->add(['name' => $name]);
 
         return $id ? (int) $id : 0;
+    }
+
+    /**
+     * Rename a part from the plugin config form.
+     */
+    public static function renamePartById(int $partId, string $name): bool
+    {
+        global $DB;
+
+        $name = trim($name);
+        if ($partId <= 0 || $name === '' || !$DB->tableExists(self::getTable())) {
+            return false;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => self::getTable(),
+            'WHERE'  => [
+                'name' => $name,
+                'NOT'  => ['id' => $partId],
+            ],
+            'LIMIT'  => 1,
+        ]) as $row) {
+            // Another part already uses this name.
+            return false;
+        }
+
+        $obj = new self();
+        if (!$obj->getFromDB($partId)) {
+            return false;
+        }
+
+        return (bool) $obj->update([
+            'id'   => $partId,
+            'name' => $name,
+        ]);
     }
 
     /**

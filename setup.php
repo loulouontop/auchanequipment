@@ -50,6 +50,7 @@ function plugin_auchanequipment_run_maintenance_once(): void
     }
     if (class_exists('PluginAuchanequipmentReplacedpart', false)) {
         PluginAuchanequipmentReplacedpart::ensureSchema();
+        PluginAuchanequipmentReplacedpart::seedDefaults();
     }
 
     if (class_exists('PluginAuchanequipmentPublicassets', false)

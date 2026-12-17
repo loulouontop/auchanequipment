@@ -128,6 +128,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if (isset($_POST['update_replaced_part'])) {
+        $partId = (int) ($_POST['replaced_part_id'] ?? 0);
+        $name = trim((string) ($_POST['replaced_part_name'] ?? ''));
+        if ($name === '') {
+            Session::addMessageAfterRedirect(
+                __('Please enter a part name.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            $ok = PluginAuchanequipmentReplacedpart::renamePartById($partId, $name);
+            Session::addMessageAfterRedirect(
+                $ok
+                    ? __('Replaced part updated.', 'auchanequipment')
+                    : __('Could not update the replaced part.', 'auchanequipment'),
+                true,
+                $ok ? INFO : ERROR
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
     if (isset($_POST['delete_replaced_part'])) {
         $partId = (int) ($_POST['delete_replaced_part'] ?? 0);
         $ok = PluginAuchanequipmentReplacedpart::deletePartById($partId);
@@ -313,6 +336,7 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 PluginAuchanequipmentReplacedpart::ensureSchema();
+PluginAuchanequipmentReplacedpart::seedDefaults();
 $allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
 $replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
 $selectedReplacedPartsCategory = 0;
