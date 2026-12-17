@@ -53,8 +53,6 @@ TRANSLATIONS: dict[str, str] = {
     "Could not update the replaced part.": "Nu s-a putut actualiza piesa înlocuită.",
     "Edit part": "Editați piesa",
     "No parts yet. Add the first part above.": "Nicio piesă încă. Adăugați prima piesă mai sus.",
-    "Parts in catalog": "Piese în catalog",
-    "Parts table missing": "Tabelul de piese lipsește",
     "Replaced parts table is missing. Reload this page. If it persists, check plugin_auchanequipment.log.": "Tabelul pieselor înlocuite lipsește. Reîncărcați această pagină. Dacă problema persistă, verificați plugin_auchanequipment.log.",
     "Copied legacy assets into public/. Reload this page and retest the URLs below.": "Resursele vechi au fost copiate în public/. Reîncărcați pagina și retestați URL-urile de mai jos.",
     "e.g. Battery": "ex. Baterie",

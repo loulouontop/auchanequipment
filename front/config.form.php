@@ -397,10 +397,6 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
 
     'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
 
-    'replaced_parts_table_exists' => $replacedPartsTableExists,
-
-    'plugin_version' => PLUGIN_AUCHANEQUIPMENT_VERSION,
-
     'active_entity_id'   => $activeEntityId,
     'active_entity_name' => $activeEntityName,
     'far_csv_asset_type'        => PluginAuchanequipmentFarcsvconfig::getAssetType(),

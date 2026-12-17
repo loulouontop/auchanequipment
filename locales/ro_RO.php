@@ -126,8 +126,6 @@ return [
     'On ticket creation, the serial number field is shown and mandatory only when the ticket category is one of the categories checked below.' => 'La crearea tichetului, câmpul număr de serie este afișat și obligatoriu doar când categoria tichetului este una dintre categoriile bifate mai jos.',
     'Opened' => 'Deschis',
     'Partner name' => 'Nume partener',
-    'Parts in catalog' => 'Piese în catalog',
-    'Parts table missing' => 'Tabelul de piese lipsește',
     'Please choose a CSV file.' => 'Vă rugăm să alegeți un fișier CSV.',
     'Please enter a part name.' => 'Vă rugăm să introduceți un nume de piesă.',
     'Please select a category.' => 'Vă rugăm să selectați o categorie.',
