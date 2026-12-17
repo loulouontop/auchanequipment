@@ -5,7 +5,7 @@
  */
 class PluginAuchanequipmentReplacedpart extends CommonDropdown
 {
-    public static $rightname = 'ticket';
+    public static $rightname = 'config';
 
     public static function getTypeName($nb = 0): string
     {
@@ -15,6 +15,89 @@ class PluginAuchanequipmentReplacedpart extends CommonDropdown
     public static function getTable($classname = null): string
     {
         return 'glpi_plugin_auchanequipment_replacedparts';
+    }
+
+    public static function canCreate(): bool
+    {
+        return Session::haveRight(self::$rightname, UPDATE);
+    }
+
+    public static function canUpdate(): bool
+    {
+        return Session::haveRight(self::$rightname, UPDATE);
+    }
+
+    public static function canDelete(): bool
+    {
+        return Session::haveRight(self::$rightname, UPDATE);
+    }
+
+    public static function canPurge(): bool
+    {
+        return Session::haveRight(self::$rightname, UPDATE);
+    }
+
+    public static function canView(): bool
+    {
+        return Session::haveRight(self::$rightname, READ);
+    }
+
+    /**
+     * Create a part from the plugin config form.
+     */
+    public static function addPartByName(string $name): int
+    {
+        global $DB;
+
+        self::ensureSchema();
+        $name = trim($name);
+        if ($name === '' || !$DB->tableExists(self::getTable())) {
+            return 0;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => self::getTable(),
+            'WHERE'  => ['name' => $name],
+            'LIMIT'  => 1,
+        ]) as $row) {
+            return (int) $row['id'];
+        }
+
+        $obj = new self();
+        $id = $obj->add(['name' => $name]);
+
+        return $id ? (int) $id : 0;
+    }
+
+    /**
+     * Delete a part and its category / ticket links.
+     */
+    public static function deletePartById(int $partId): bool
+    {
+        global $DB;
+
+        if ($partId <= 0 || !$DB->tableExists(self::getTable())) {
+            return false;
+        }
+
+        if ($DB->tableExists(PluginAuchanequipmentCategoryreplacedpart::getTable())) {
+            $DB->delete(PluginAuchanequipmentCategoryreplacedpart::getTable(), [
+                'replacedparts_id' => $partId,
+            ]);
+        }
+        if ($DB->tableExists(PluginAuchanequipmentTicketreplacedpart::getTable())) {
+            $DB->delete(PluginAuchanequipmentTicketreplacedpart::getTable(), [
+                'replacedparts_id' => $partId,
+            ]);
+        }
+
+        $obj = new self();
+        if (!$obj->getFromDB($partId)) {
+            return false;
+        }
+
+        return (bool) $obj->delete(['id' => $partId], 1);
     }
 
     public static function ensureSchema(): void

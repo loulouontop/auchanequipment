@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: auchanequipment\n"
-"POT-Creation-Date: 2026-12-17 13:39+0000\n"
-"PO-Revision-Date: 2026-12-17 13:39+0000\n"
+"POT-Creation-Date: 2026-12-17 14:04+0000\n"
+"PO-Revision-Date: 2026-12-17 14:04+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -22,6 +22,12 @@ msgstr "- Selectați utilizatorul -"
 msgid "--- Associated equipment ---"
 msgstr "--- Echipament asociat ---"
 
+msgid "1. Parts list"
+msgstr "1. Lista de piese"
+
+msgid "2. Link parts to a category"
+msgstr "2. Asociați piesele unei categorii"
+
 msgid "Acquisition date"
 msgstr "Data achiziție"
 
@@ -37,8 +43,18 @@ msgstr "Prețul achiziției este obligatoriu."
 msgid "Active entity"
 msgstr "Entitate activă"
 
+msgid ""
+"Add at least one part above, then you can assign parts to each ticket "
+"category."
+msgstr ""
+"Adăugați cel puțin o piesă mai sus, apoi puteți atribui piese fiecărei "
+"categorii de tichet."
+
 msgid "Add mapping"
 msgstr "Adăugați mapare"
+
+msgid "Add part"
+msgstr "Adăugați piesă"
 
 msgid "Asset URLs vs disk"
 msgstr "URL-uri resurse vs disc"
@@ -121,15 +137,6 @@ msgid "Configuration warning"
 msgstr "Avertisment configurare"
 
 msgid ""
-"Configure which replaced parts are available on the ticket form for each "
-"category. Manage the global parts list separately, then assign parts per "
-"category."
-msgstr ""
-"Configurați ce piese înlocuite sunt disponibile pe formularul tichetului "
-"pentru fiecare categorie. Gestionați lista globală de piese separat, apoi "
-"atribuiți piesele pe categorie."
-
-msgid ""
 "Copied legacy assets into public/. Reload this page and retest the URLs "
 "below."
 msgstr ""
@@ -148,6 +155,12 @@ msgstr "Cost"
 
 msgid "Cost (RON)"
 msgstr "Cost (RON)"
+
+msgid "Could not add the replaced part."
+msgstr "Nu s-a putut adăuga piesa înlocuită."
+
+msgid "Could not remove the replaced part."
+msgstr "Nu s-a putut elimina piesa înlocuită."
 
 msgid "Covered by warranty"
 msgstr "Acoperit de garanție"
@@ -240,6 +253,13 @@ msgstr ""
 "Fișierele există în folderele vechi js/ sau css/, dar GLPI 11 servește doar "
 "public/js și public/css. Reinstalați modulul 2.0.9+ sau deschideți "
 "diagnosticul de deploy."
+
+msgid ""
+"First add the parts technicians can select. Then choose a ticket category "
+"and tick the parts that belong to that category."
+msgstr ""
+"Mai întâi adăugați piesele pe care tehnicienii le pot selecta. Apoi alegeți "
+"o categorie de tichet și bifați piesele care aparțin acelei categorii."
 
 msgid ""
 "Forms and serial-number checks need the plugin public/ folder. Upload the "
@@ -367,9 +387,6 @@ msgstr "MTBF (timp mediu între defecțiuni)"
 msgid "MTTR (Mean Time To Repair)"
 msgstr "MTTR (timp mediu de reparație)"
 
-msgid "Manage replaced parts list"
-msgstr "Gestionați lista de piese înlocuite"
-
 msgid "Manager (user)"
 msgstr "Manager (utilizator)"
 
@@ -391,6 +408,9 @@ msgstr "Model"
 msgid "Name"
 msgstr "Nume"
 
+msgid "New part name"
+msgstr "Nume piesă nouă"
+
 msgid "No"
 msgstr "Nu"
 
@@ -405,6 +425,9 @@ msgstr "Nu s-au găsit rânduri de date în CSV (doar antetul sau linii goale)."
 
 msgid "No messages for the last import."
 msgstr "Niciun mesaj pentru ultimul import."
+
+msgid "No parts yet. Add the first part above."
+msgstr "Nicio piesă încă. Adăugați prima piesă mai sus."
 
 msgid "No replaced parts are configured for this category."
 msgstr "Nu sunt configurate piese înlocuite pentru această categorie."
@@ -447,6 +470,9 @@ msgstr "Nume partener"
 msgid "Please choose a CSV file."
 msgstr "Vă rugăm să alegeți un fișier CSV."
 
+msgid "Please enter a part name."
+msgstr "Vă rugăm să introduceți un nume de piesă."
+
 msgid "Please select a category."
 msgstr "Vă rugăm să selectați o categorie."
 
@@ -484,8 +510,14 @@ msgstr "Folder public"
 msgid "Raw JSON"
 msgstr "JSON brut"
 
+msgid "Remove part"
+msgstr "Eliminați piesa"
+
 msgid "Remove row"
 msgstr "Eliminați rândul"
+
+msgid "Remove this part from the list?"
+msgstr "Eliminați această piesă din listă?"
 
 msgid "Repair cost summary"
 msgstr "Rezumat cost reparație"
@@ -496,6 +528,12 @@ msgid ""
 msgstr ""
 "Costurile de reparație depășesc pragul configurat de înlocuire. Luați în "
 "considerare înlocuirea acestui echipament."
+
+msgid "Replaced part added."
+msgstr "Piesa înlocuită a fost adăugată."
+
+msgid "Replaced part removed."
+msgstr "Piesa înlocuită a fost eliminată."
 
 msgid "Replaced parts"
 msgstr "Piese înlocuite"
@@ -541,6 +579,15 @@ msgstr "Salvați setările fișei service"
 
 msgid "Search for a category"
 msgstr "Căutați o categorie"
+
+msgid ""
+"Select a category, tick the parts that can be replaced for that category, "
+"then save. Repeat for each category (for example weighing scale vs cash "
+"register)."
+msgstr ""
+"Selectați o categorie, bifați piesele care pot fi înlocuite pentru acea "
+"categorie, apoi salvați. Repetați pentru fiecare categorie (de exemplu "
+"cântar vs casă de marcat)."
 
 msgid "Serial number"
 msgstr "Număr de serie"
@@ -702,6 +749,9 @@ msgstr ""
 
 msgid "add failed"
 msgstr "adăugare eșuată"
+
+msgid "e.g. Battery"
+msgstr "ex. Baterie"
 
 msgid "e.g. Serial number"
 msgstr "ex. Număr de serie"

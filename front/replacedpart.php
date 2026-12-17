@@ -2,7 +2,6 @@
 
 include('../../../inc/includes.php');
 
-Session::checkRight('ticket', READ);
+Session::checkRight('config', READ);
 
-$dropdown = new PluginAuchanequipmentReplacedpart();
-include(GLPI_ROOT . '/front/dropdown.common.php');
+Html::redirect($CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/config.form.php#auchan-replaced-parts-config');

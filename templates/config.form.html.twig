@@ -304,8 +304,8 @@
     })();
     </script>
 
-    <form method="post" action="{{ replaced_parts_action_url }}" id="category-replaced-parts-form">
-        <div class="card shadow-sm mb-3 border-0 rounded auchanequipment-config__section-card">
+    <div id="auchan-replaced-parts-config" class="auchanequipment-config__section-card">
+        <div class="card shadow-sm mb-3 border-0 rounded">
             <div class="auchanequipment-config__section-head">
                 <div class="ribbon ribbon-bookmark ribbon-top ribbon-start bg-blue s-1 align-self-start" aria-hidden="true">
                     <i class="ti ti-components fa-2x"></i>
@@ -316,60 +316,112 @@
             </div>
             <div class="card-body auchanequipment-config__section-body rounded-0">
                 <p class="small text-muted mb-3">
-                    {{ __('Configure which replaced parts are available on the ticket form for each category. Manage the global parts list separately, then assign parts per category.', 'auchanequipment') }}
+                    {{ __('First add the parts technicians can select. Then choose a ticket category and tick the parts that belong to that category.', 'auchanequipment') }}
                 </p>
-                <p class="mb-3">
-                    <a class="btn btn-outline-secondary btn-sm" href="{{ replaced_parts_manage_url }}">
-                        <i class="ti ti-list me-1"></i>{{ __('Manage replaced parts list', 'auchanequipment') }}
-                    </a>
-                </p>
+
+                <h3 class="h5 mb-2">{{ __('1. Parts list', 'auchanequipment') }}</h3>
+                {% if can_write %}
+                    <form method="post" action="{{ replaced_parts_action_url }}" class="mb-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-8">
+                                <label class="form-label" for="new_replaced_part_name">{{ __('New part name', 'auchanequipment') }}</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="new_replaced_part_name"
+                                       name="new_replaced_part_name"
+                                       maxlength="255"
+                                       placeholder="{{ __('e.g. Battery', 'auchanequipment') }}"
+                                       required>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
+                                <button type="submit" name="add_replaced_part" value="1" class="btn btn-primary w-100">
+                                    <i class="ti ti-plus me-1"></i>{{ __('Add part', 'auchanequipment') }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                {% endif %}
+
+                <div class="border rounded p-3 mb-4">
+                    {% if all_replaced_parts is empty %}
+                        <p class="mb-0 text-muted">{{ __('No parts yet. Add the first part above.', 'auchanequipment') }}</p>
+                    {% else %}
+                        <ul class="list-unstyled mb-0">
+                            {% for part_id, part_label in all_replaced_parts %}
+                                <li class="d-flex align-items-center justify-content-between gap-2 py-1{% if not loop.last %} border-bottom{% endif %}">
+                                    <span>{{ part_label }}</span>
+                                    {% if can_write %}
+                                        <form method="post" action="{{ replaced_parts_action_url }}" class="m-0">
+                                            <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
+                                            <button type="submit"
+                                                    name="delete_replaced_part"
+                                                    value="{{ part_id }}"
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    title="{{ __('Remove part', 'auchanequipment') }}"
+                                                    onclick="return confirm({{ __('Remove this part from the list?', 'auchanequipment')|json_encode|raw }});">
+                                                <i class="ti ti-trash"></i>
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+
+                <h3 class="h5 mb-2">{{ __('2. Link parts to a category', 'auchanequipment') }}</h3>
                 {% if all_categories is empty %}
                     <p class="mb-0 text-muted">{{ __('No categories found.', 'auchanequipment') }}</p>
                 {% elseif all_replaced_parts is empty %}
-                    <p class="mb-0 text-muted">{{ __('No replaced parts are configured. Add parts to the list first.', 'auchanequipment') }}</p>
+                    <p class="mb-0 text-muted">{{ __('Add at least one part above, then you can assign parts to each ticket category.', 'auchanequipment') }}</p>
                 {% else %}
-                    <div class="row g-3 align-items-end mb-3">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label" for="replaced_parts_category_id">{{ __('Category', 'auchanequipment') }}</label>
-                            <select class="form-select"
-                                    id="replaced_parts_category_id"
-                                    name="replaced_parts_category_id"
-                                    {% if not can_write %}disabled{% endif %}>
-                                {% for cat_id, label in all_categories %}
-                                    <option value="{{ cat_id }}"{% if selected_replaced_parts_category == cat_id %} selected{% endif %}>{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="border rounded p-3 auchanequipment-config__category-list" id="replaced-parts-checkboxes">
-                        {% for part_id, part_label in all_replaced_parts %}
-                            {% set is_checked = selected_replaced_parts_category in replaced_parts_by_category and part_id in replaced_parts_by_category[selected_replaced_parts_category] %}
-                            <div class="form-check">
-                                <input class="form-check-input replaced-part-toggle"
-                                       type="checkbox"
-                                       name="replaced_parts[]"
-                                       id="replaced_part_{{ part_id }}"
-                                       value="{{ part_id }}"
-                                       data-part-id="{{ part_id }}"
-                                       {% if is_checked %}checked{% endif %}
-                                       {% if not can_write %}disabled{% endif %}>
-                                <label class="form-check-label" for="replaced_part_{{ part_id }}">{{ part_label }}</label>
+                    <form method="post" action="{{ replaced_parts_action_url }}" id="category-replaced-parts-form">
+                        <p class="small text-muted mb-3">
+                            {{ __('Select a category, tick the parts that can be replaced for that category, then save. Repeat for each category (for example weighing scale vs cash register).', 'auchanequipment') }}
+                        </p>
+                        <div class="row g-3 align-items-end mb-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="replaced_parts_category_id">{{ __('Category', 'auchanequipment') }}</label>
+                                <select class="form-select"
+                                        id="replaced_parts_category_id"
+                                        name="replaced_parts_category_id"
+                                        {% if not can_write %}disabled{% endif %}>
+                                    {% for cat_id, label in all_categories %}
+                                        <option value="{{ cat_id }}"{% if selected_replaced_parts_category == cat_id %} selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
                             </div>
-                        {% endfor %}
-                    </div>
+                        </div>
+                        <div class="border rounded p-3 auchanequipment-config__category-list" id="replaced-parts-checkboxes">
+                            {% for part_id, part_label in all_replaced_parts %}
+                                {% set is_checked = selected_replaced_parts_category in replaced_parts_by_category and part_id in replaced_parts_by_category[selected_replaced_parts_category] %}
+                                <div class="form-check">
+                                    <input class="form-check-input replaced-part-toggle"
+                                           type="checkbox"
+                                           name="replaced_parts[]"
+                                           id="replaced_part_{{ part_id }}"
+                                           value="{{ part_id }}"
+                                           data-part-id="{{ part_id }}"
+                                           {% if is_checked %}checked{% endif %}
+                                           {% if not can_write %}disabled{% endif %}>
+                                    <label class="form-check-label" for="replaced_part_{{ part_id }}">{{ part_label }}</label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% if can_write %}
+                            <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
+                            <div class="d-flex justify-content-end mt-3">
+                                <button type="submit" name="save_category_replaced_parts" value="1" class="btn btn-primary py-1 px-3">
+                                    <i class="ti ti-device-floppy me-1"></i>{{ __('Save replaced parts for category', 'auchanequipment') }}
+                                </button>
+                            </div>
+                        {% endif %}
+                    </form>
                 {% endif %}
             </div>
         </div>
-
-        {% if can_write and all_categories is not empty and all_replaced_parts is not empty %}
-            <input type="hidden" name="_glpi_csrf_token" value="{{ replaced_parts_csrf_token }}">
-            <div class="d-flex justify-content-end mt-2 mb-3">
-                <button type="submit" name="save_category_replaced_parts" value="1" class="btn btn-primary py-1 px-3">
-                    <i class="ti ti-device-floppy me-1"></i>{{ __('Save replaced parts for category', 'auchanequipment') }}
-                </button>
-            </div>
-        {% endif %}
-    </form>
+    </div>
 
     {% if all_categories is not empty and all_replaced_parts is not empty %}
         <script>

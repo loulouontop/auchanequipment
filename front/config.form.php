@@ -106,6 +106,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     }
 
+    if (isset($_POST['add_replaced_part'])) {
+        $name = trim((string) ($_POST['new_replaced_part_name'] ?? ''));
+        if ($name === '') {
+            Session::addMessageAfterRedirect(
+                __('Please enter a part name.', 'auchanequipment'),
+                false,
+                ERROR
+            );
+        } else {
+            $partId = PluginAuchanequipmentReplacedpart::addPartByName($name);
+            Session::addMessageAfterRedirect(
+                $partId > 0
+                    ? __('Replaced part added.', 'auchanequipment')
+                    : __('Could not add the replaced part.', 'auchanequipment'),
+                true,
+                $partId > 0 ? INFO : ERROR
+            );
+        }
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
+    if (isset($_POST['delete_replaced_part'])) {
+        $partId = (int) ($_POST['delete_replaced_part'] ?? 0);
+        $ok = PluginAuchanequipmentReplacedpart::deletePartById($partId);
+        Session::addMessageAfterRedirect(
+            $ok
+                ? __('Replaced part removed.', 'auchanequipment')
+                : __('Could not remove the replaced part.', 'auchanequipment'),
+            true,
+            $ok ? INFO : ERROR
+        );
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
+        exit;
+    }
+
     if (isset($_POST['save_category_replaced_parts'])) {
         $categoryId = (int) ($_POST['replaced_parts_category_id'] ?? 0);
         $partIds = isset($_POST['replaced_parts']) && is_array($_POST['replaced_parts'])
@@ -125,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 INFO
             );
         }
-        Html::redirect($config_url);
+        Html::redirect($config_url . '#auchan-replaced-parts-config');
         exit;
     }
 
@@ -276,9 +312,9 @@ echo '<div class="container-fluid pt-2 pb-3">';
 
 
 
+PluginAuchanequipmentReplacedpart::ensureSchema();
 $allReplacedParts = PluginAuchanequipmentReplacedpart::getAllParts();
 $replacedPartsByCategory = PluginAuchanequipmentCategoryreplacedpart::getMappingsForForm();
-$replacedPartsManageUrl = $CFG_GLPI['root_doc'] . '/plugins/auchanequipment/front/replacedpart.php';
 $selectedReplacedPartsCategory = 0;
 if ($monitored !== []) {
     $selectedReplacedPartsCategory = (int) $monitored[0];
@@ -328,8 +364,6 @@ TemplateRenderer::getInstance()->display('@auchanequipment/config.form.html.twig
     'all_replaced_parts' => $allReplacedParts,
 
     'replaced_parts_by_category' => $replacedPartsByCategory,
-
-    'replaced_parts_manage_url' => $replacedPartsManageUrl,
 
     'selected_replaced_parts_category' => $selectedReplacedPartsCategory,
 
