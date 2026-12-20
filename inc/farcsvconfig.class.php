@@ -18,6 +18,8 @@ class PluginAuchanequipmentFarcsvconfig
 
     public const DEFAULT_ASSET_TYPE = 'Computer';
 
+    public const PHYSICAL_CONTAINER_FIELD = 'plugin_auchanassettracker_containers_id';
+
 
 
     /**
@@ -288,6 +290,14 @@ class PluginAuchanequipmentFarcsvconfig
 
 
 
+        foreach (self::getTrackerFieldLabels() as $field => $label) {
+
+            $choices['tracker.' . $field] = $label;
+
+        }
+
+
+
         return $choices;
 
     }
@@ -523,6 +533,58 @@ class PluginAuchanequipmentFarcsvconfig
             'warranty_expiry_date' => __('Warranty expiry date', 'auchanequipment'),
 
             'position_id'          => __('Position', 'auchanequipment'),
+
+        ];
+
+    }
+
+
+
+    public static function getPhysicalContainerFieldKey(): string
+
+    {
+
+        return 'tracker.' . self::PHYSICAL_CONTAINER_FIELD;
+
+    }
+
+
+
+    /**
+
+     * Physical container from Auchan Asset Tracker (native asset form field).
+
+     *
+
+     * @return array<string, string>
+
+     */
+
+    private static function getTrackerFieldLabels(): array
+
+    {
+
+        $label = __('Physical container', 'auchanequipment');
+
+        if (class_exists('PluginAuchanassettrackerContainer')
+
+            && method_exists('PluginAuchanassettrackerContainer', 'getTypeName')) {
+
+            $trackerLabel = trim((string) PluginAuchanassettrackerContainer::getTypeName(1));
+
+            if ($trackerLabel !== '') {
+
+                $label = $trackerLabel;
+
+            }
+
+        }
+
+
+
+        return [
+
+            self::PHYSICAL_CONTAINER_FIELD => $label,
 
         ];
 

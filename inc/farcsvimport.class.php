@@ -280,6 +280,7 @@ class PluginAuchanequipmentFarCsvImport
 
         $pluginPost = [];
         $assetPrefix = $prefix . '.';
+        $physicalContainerRaw = null;
 
         foreach ($headerMap as $fieldKey => $idx) {
             if ($idx === null) {
@@ -344,6 +345,13 @@ class PluginAuchanequipmentFarCsvImport
                 if ($column === 'name') {
                     $input['name'] = $value;
                 }
+                continue;
+            }
+
+            if ($fieldKey === PluginAuchanequipmentFarcsvconfig::getPhysicalContainerFieldKey()
+                || $fieldKey === 'tracker.' . PluginAuchanequipmentFarcsvconfig::PHYSICAL_CONTAINER_FIELD
+                || $fieldKey === PluginAuchanequipmentFarcsvconfig::PHYSICAL_CONTAINER_FIELD) {
+                $physicalContainerRaw = $value;
                 continue;
             }
 
@@ -428,6 +436,17 @@ class PluginAuchanequipmentFarCsvImport
                 }
             }
 
+            if ($physicalContainerRaw !== null && $assetId > 0) {
+                self::applyPhysicalContainerFromImport(
+                    $asset,
+                    $assetId,
+                    $physicalContainerRaw,
+                    $line,
+                    $serial,
+                    $out
+                );
+            }
+
             $out['updated']++;
         } elseif ($newId = $asset->add($input)) {
             $assetId = (int) $newId;
@@ -436,12 +455,232 @@ class PluginAuchanequipmentFarCsvImport
             if ($pluginPost !== [] && $assetId > 0) {
                 PluginAuchanequipmentComputerfield::saveForAsset($assetType, $assetId, $pluginPost);
             }
+
+            if ($physicalContainerRaw !== null && $assetId > 0) {
+                self::applyPhysicalContainerFromImport(
+                    $asset,
+                    $assetId,
+                    $physicalContainerRaw,
+                    $line,
+                    $serial,
+                    $out
+                );
+            }
         } else {
             $out['skipped']++;
             $out['errors'][] = sprintf(__('Line %d: create failed for serial %s.', 'auchanequipment'), $line, $serial);
 
             return;
         }
+    }
+
+    /**
+     * Save the Asset Tracker physical container after the native asset row exists.
+     *
+     * @param array{created:int,updated:int,skipped:int,models_created:int,locations_created:int,errors:list<string>} $out
+     */
+    private static function applyPhysicalContainerFromImport(
+        CommonDBTM $asset,
+        int $assetId,
+        string $rawValue,
+        int $line,
+        string $serial,
+        array &$out
+    ): void {
+        if (!class_exists('PluginAuchanassettrackerEquipment')
+            || !method_exists('PluginAuchanassettrackerEquipment', 'ensureFromGlpiAsset')) {
+            $out['errors'][] = sprintf(
+                __('Line %d: physical container was not saved because Auchan Asset Tracker is not available.', 'auchanequipment'),
+                $line
+            );
+
+            return;
+        }
+
+        if (!$asset->getFromDB($assetId)) {
+            $out['errors'][] = sprintf(
+                __('Line %d: physical container update failed for serial %s.', 'auchanequipment'),
+                $line,
+                $serial
+            );
+
+            return;
+        }
+
+        $locationsId = (int) ($asset->fields['locations_id'] ?? 0);
+        if ($locationsId <= 0) {
+            $out['errors'][] = sprintf(
+                __('Line %d: physical container was not saved because the asset has no location.', 'auchanequipment'),
+                $line
+            );
+
+            return;
+        }
+
+        $resolved = self::resolvePhysicalContainerIdFromValue($rawValue, $locationsId);
+        if ($resolved['id'] === null) {
+            $out['errors'][] = sprintf(
+                __('Line %d: could not resolve physical container "%s".', 'auchanequipment'),
+                $line,
+                $rawValue
+            );
+
+            return;
+        }
+
+        $containerId = (int) $resolved['id'];
+        if ($containerId > 0
+            && class_exists('PluginAuchanassettrackerEquipment')
+            && method_exists('PluginAuchanassettrackerEquipment', 'containerBelongsToLocation')
+            && !PluginAuchanassettrackerEquipment::containerBelongsToLocation($containerId, $locationsId)) {
+            $out['errors'][] = sprintf(
+                __('Line %d: physical container "%s" is not at the asset location.', 'auchanequipment'),
+                $line,
+                $rawValue
+            );
+
+            return;
+        }
+
+        $itemtype = $asset->getType();
+        $equipmentId = (int) PluginAuchanassettrackerEquipment::ensureFromGlpiAsset(
+            $itemtype,
+            $assetId,
+            $containerId
+        );
+        $savedId = -1;
+        if (method_exists('PluginAuchanassettrackerEquipment', 'findByGlpiAsset')) {
+            $equipment = PluginAuchanassettrackerEquipment::findByGlpiAsset($itemtype, $assetId);
+            if (is_array($equipment)) {
+                $savedId = (int) ($equipment['plugin_auchanassettracker_containers_id'] ?? -1);
+            }
+        }
+
+        if ($equipmentId <= 0 || ($savedId >= 0 && $savedId !== $containerId)) {
+            $out['errors'][] = sprintf(
+                __('Line %d: physical container update failed for serial %s.', 'auchanequipment'),
+                $line,
+                $serial
+            );
+        }
+    }
+
+    /**
+     * Resolve a CSV cell to a physical container id.
+     * Accepts id, code, name, or the dropdown label "Name (CODE)". 0 means none.
+     *
+     * @return array{id:?int}
+     */
+    public static function resolvePhysicalContainerIdFromValue(string $value, int $locationsId = 0): array
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return ['id' => null];
+        }
+        if ($value === '0') {
+            return ['id' => 0];
+        }
+
+        global $DB;
+        $table = 'glpi_plugin_auchanassettracker_containers';
+        if (!isset($DB) || !$DB->tableExists($table)) {
+            return ['id' => null];
+        }
+
+        if (ctype_digit($value)) {
+            $id = (int) $value;
+            if ($id > 0) {
+                foreach ($DB->request([
+                    'SELECT' => ['id', 'is_deleted'],
+                    'FROM'   => $table,
+                    'WHERE'  => ['id' => $id],
+                    'LIMIT'  => 1,
+                ]) as $row) {
+                    if ((int) ($row['is_deleted'] ?? 0) === 0) {
+                        return ['id' => $id];
+                    }
+                }
+            }
+
+            return ['id' => null];
+        }
+
+        $matches = self::findPhysicalContainerMatches($value);
+        if ($matches === []) {
+            return ['id' => null];
+        }
+
+        if ($locationsId > 0) {
+            $atLocation = [];
+            foreach ($matches as $row) {
+                if ((int) ($row['locations_id'] ?? 0) === $locationsId) {
+                    $atLocation[] = $row;
+                }
+            }
+            if ($atLocation !== []) {
+                $matches = $atLocation;
+            }
+        }
+
+        $active = [];
+        foreach ($matches as $row) {
+            if ((int) ($row['is_active'] ?? 1) === 1) {
+                $active[] = $row;
+            }
+        }
+        if ($active !== []) {
+            $matches = $active;
+        }
+
+        return ['id' => (int) ($matches[0]['id'] ?? 0) ?: null];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function findPhysicalContainerMatches(string $value): array
+    {
+        global $DB;
+
+        $table = 'glpi_plugin_auchanassettracker_containers';
+        $needle = mb_strtolower($value);
+        $parsedName = '';
+        $parsedCode = '';
+        if (preg_match('/^(.*)\s+\(([^)]+)\)\s*$/u', $value, $m)) {
+            $parsedName = trim((string) $m[1]);
+            $parsedCode = trim((string) $m[2]);
+        }
+
+        $matches = [];
+        foreach ($DB->request([
+            'SELECT' => ['id', 'name', 'code', 'locations_id', 'is_active', 'is_deleted'],
+            'FROM'   => $table,
+            'WHERE'  => ['is_deleted' => 0],
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+
+            $name = trim((string) ($row['name'] ?? ''));
+            $code = trim((string) ($row['code'] ?? ''));
+            $label = $name;
+            if ($code !== '') {
+                $label .= ' (' . $code . ')';
+            }
+
+            $hit = ($code !== '' && mb_strtolower($code) === $needle)
+                || ($name !== '' && mb_strtolower($name) === $needle)
+                || ($label !== '' && mb_strtolower($label) === $needle);
+            if (!$hit && $parsedCode !== '' && $code !== '' && strcasecmp($code, $parsedCode) === 0) {
+                $hit = $parsedName === '' || strcasecmp($name, $parsedName) === 0;
+            }
+            if ($hit) {
+                $matches[] = $row;
+            }
+        }
+
+        return $matches;
     }
 
     public static function resolveOrCreatePositionIdFromValue(string $value): int
