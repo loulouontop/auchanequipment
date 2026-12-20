@@ -271,12 +271,7 @@ class PluginAuchanequipmentFarCsvImport
             'name'          => $serial,
             'serial'        => $serial,
             'entities_id'   => $entities_id,
-            'users_id'      => 0,
-            'states_id'     => 0,
         ];
-        if (in_array('autoupdatesystems_id', (array) ($def['fields'] ?? []), true)) {
-            $input['autoupdatesystems_id'] = 0;
-        }
 
         $pluginPost = [];
         $assetPrefix = $prefix . '.';
@@ -338,7 +333,17 @@ class PluginAuchanequipmentFarCsvImport
                     continue;
                 }
                 if (str_ends_with($column, '_id')) {
-                    $input[$column] = self::resolveDropdownIdFromValue($column, $value, $entities_id);
+                    $resolvedId = self::resolveDropdownIdFromValue($column, $value, $entities_id);
+                    if ($resolvedId <= 0 && $value !== '0') {
+                        $out['errors'][] = sprintf(
+                            __('Line %d: could not resolve %s "%s".', 'auchanequipment'),
+                            $line,
+                            self::importFieldLabel($column),
+                            $value
+                        );
+                        continue;
+                    }
+                    $input[$column] = $resolvedId;
                     continue;
                 }
                 $input[$column] = $value;
@@ -410,6 +415,18 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         $assetId = 0;
+        if (!$found) {
+            if (!isset($input['users_id'])) {
+                $input['users_id'] = 0;
+            }
+            if (!isset($input['states_id'])) {
+                $input['states_id'] = 0;
+            }
+            if (in_array('autoupdatesystems_id', (array) ($def['fields'] ?? []), true)
+                && !isset($input['autoupdatesystems_id'])) {
+                $input['autoupdatesystems_id'] = 0;
+            }
+        }
         if ($found) {
             $input['id'] = $asset->getID();
             $assetId     = (int) $asset->getID();
@@ -447,6 +464,8 @@ class PluginAuchanequipmentFarCsvImport
                 );
             }
 
+            self::forceImportedOwnerFields($assetTable, $assetId, $input, $line, $serial, $out);
+
             $out['updated']++;
         } elseif ($newId = $asset->add($input)) {
             $assetId = (int) $newId;
@@ -466,6 +485,8 @@ class PluginAuchanequipmentFarCsvImport
                     $out
                 );
             }
+
+            self::forceImportedOwnerFields($assetTable, $assetId, $input, $line, $serial, $out);
         } else {
             $out['skipped']++;
             $out['errors'][] = sprintf(__('Line %d: create failed for serial %s.', 'auchanequipment'), $line, $serial);
@@ -740,10 +761,84 @@ class PluginAuchanequipmentFarCsvImport
         return self::resolveOrCreatePositionIdFromValue($value);
     }
 
+    /**
+     * Write manufacturer and user onto the asset after GLPI add/update.
+     * Other plugins can sync the asset afterwards and clear those columns.
+     *
+     * @param array<string, mixed> $input
+     * @param array{created:int,updated:int,skipped:int,models_created:int,locations_created:int,errors:list<string>} $out
+     */
+    private static function forceImportedOwnerFields(
+        string $assetTable,
+        int $assetId,
+        array $input,
+        int $line,
+        string $serial,
+        array &$out
+    ): void {
+        global $DB;
+
+        if ($assetId <= 0 || $assetTable === '' || !isset($DB) || !$DB->tableExists($assetTable)) {
+            return;
+        }
+
+        $patch = [];
+        foreach (['manufacturers_id', 'users_id'] as $column) {
+            if (!array_key_exists($column, $input)) {
+                continue;
+            }
+            $wanted = (int) $input[$column];
+            if ($wanted < 0) {
+                continue;
+            }
+            if (!$DB->fieldExists($assetTable, $column)) {
+                continue;
+            }
+            $patch[$column] = $wanted;
+        }
+        if ($patch === []) {
+            return;
+        }
+
+        $DB->update($assetTable, $patch, ['id' => $assetId]);
+
+        foreach ($patch as $column => $wanted) {
+            $stored = null;
+            foreach ($DB->request([
+                'SELECT' => [$column],
+                'FROM'   => $assetTable,
+                'WHERE'  => ['id' => $assetId],
+                'LIMIT'  => 1,
+            ]) as $row) {
+                $stored = (int) ($row[$column] ?? 0);
+                break;
+            }
+            if ($stored !== $wanted) {
+                $out['errors'][] = sprintf(
+                    __('Line %d: could not save %s for serial %s.', 'auchanequipment'),
+                    $line,
+                    self::importFieldLabel($column),
+                    $serial
+                );
+            }
+        }
+    }
+
     public static function resolveDropdownIdFromValue(string $column, string $value, int $entities_id): int
     {
-        if (ctype_digit($value)) {
-            return (int) $value;
+        $value = trim($value);
+        if ($value === '') {
+            return 0;
+        }
+        if ($value === '0') {
+            return 0;
+        }
+
+        if ($column === 'users_id' || $column === 'users_id_tech') {
+            return self::resolveUserIdFromValue($value);
+        }
+        if ($column === 'manufacturers_id') {
+            return self::resolveOrCreateManufacturerIdFromValue($value, $entities_id);
         }
 
         $tableMap = [
@@ -789,13 +884,268 @@ class PluginAuchanequipmentFarCsvImport
         }
 
         $table = $tableMap[$column];
-        if (class_exists('Dropdown') && method_exists('Dropdown', 'getDropdownIDByName')) {
-            $id = Dropdown::getDropdownIDByName($table, $value, $entities_id);
+        if (ctype_digit($value)) {
+            $id = (int) $value;
+            if ($id > 0 && self::dropdownIdExists($table, $id)) {
+                return $id;
+            }
+        }
 
-            return (int) $id;
+        $byName = self::findDropdownIdByName($table, $value, $entities_id);
+        if ($byName > 0) {
+            return $byName;
+        }
+
+        if (class_exists('Dropdown') && method_exists('Dropdown', 'getDropdownIDByName')) {
+            $id = (int) Dropdown::getDropdownIDByName($table, $value, $entities_id);
+
+            return $id > 0 ? $id : 0;
         }
 
         return 0;
+    }
+
+    public static function resolveUserIdFromValue(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '' || $value === '0') {
+            return 0;
+        }
+
+        global $DB;
+        if (!isset($DB) || !$DB->tableExists('glpi_users')) {
+            return 0;
+        }
+
+        if (ctype_digit($value)) {
+            $id = (int) $value;
+            if ($id > 0 && self::userIdExists($id)) {
+                return $id;
+            }
+        }
+
+        $needle = mb_strtolower($value);
+        foreach ($DB->request([
+            'SELECT' => ['id', 'name', 'realname', 'firstname', 'is_deleted', 'is_active'],
+            'FROM'   => 'glpi_users',
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0 || (int) ($row['is_deleted'] ?? 0) === 1) {
+                continue;
+            }
+
+            $login = trim((string) ($row['name'] ?? ''));
+            $realname = trim((string) ($row['realname'] ?? ''));
+            $firstname = trim((string) ($row['firstname'] ?? ''));
+            $labels = array_filter([
+                $login,
+                $realname,
+                trim($realname . ' ' . $firstname),
+                trim($firstname . ' ' . $realname),
+            ], static fn($label) => $label !== '');
+
+            foreach ($labels as $label) {
+                if (mb_strtolower($label) === $needle) {
+                    return $id;
+                }
+            }
+        }
+
+        if ($DB->tableExists('glpi_useremails')) {
+            foreach ($DB->request([
+                'SELECT' => ['users_id', 'email'],
+                'FROM'   => 'glpi_useremails',
+            ]) as $row) {
+                $email = trim((string) ($row['email'] ?? ''));
+                $id = (int) ($row['users_id'] ?? 0);
+                if ($id > 0 && $email !== '' && mb_strtolower($email) === $needle && self::userIdExists($id)) {
+                    return $id;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    public static function resolveOrCreateManufacturerIdFromValue(string $value, int $entities_id): int
+    {
+        $value = trim($value);
+        if ($value === '' || $value === '0') {
+            return 0;
+        }
+
+        global $DB;
+        if (!isset($DB) || !$DB->tableExists('glpi_manufacturers')) {
+            return 0;
+        }
+
+        if (ctype_digit($value)) {
+            $id = (int) $value;
+            if ($id > 0 && self::dropdownIdExists('glpi_manufacturers', $id)) {
+                return $id;
+            }
+        }
+
+        $found = self::findDropdownIdByName('glpi_manufacturers', $value, $entities_id);
+        if ($found > 0) {
+            return $found;
+        }
+
+        if (class_exists('Manufacturer')) {
+            $manufacturer = new Manufacturer();
+            $newId = (int) $manufacturer->add([
+                'name'        => $value,
+                'entities_id' => $entities_id,
+            ]);
+            if ($newId > 0) {
+                return $newId;
+            }
+        }
+
+        $inserted = $DB->insert('glpi_manufacturers', [
+            'name'        => $value,
+            'entities_id' => $entities_id,
+        ]);
+        if (is_int($inserted) && $inserted > 0) {
+            return $inserted;
+        }
+        if ($inserted && method_exists($DB, 'insertId')) {
+            return (int) $DB->insertId();
+        }
+
+        return 0;
+    }
+
+    private static function importFieldLabel(string $column): string
+    {
+        if ($column === 'manufacturers_id') {
+            return __('Manufacturer');
+        }
+        if ($column === 'users_id') {
+            return class_exists('User') ? User::getTypeName(1) : __('User');
+        }
+        if ($column === 'users_id_tech') {
+            return __('Technician in charge');
+        }
+
+        return $column;
+    }
+
+    private static function userIdExists(int $id): bool
+    {
+        global $DB;
+        if ($id <= 0 || !isset($DB) || !$DB->tableExists('glpi_users')) {
+            return false;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['id', 'is_deleted'],
+            'FROM'   => 'glpi_users',
+            'WHERE'  => ['id' => $id],
+            'LIMIT'  => 1,
+        ]) as $row) {
+            return (int) ($row['is_deleted'] ?? 0) === 0;
+        }
+
+        return false;
+    }
+
+    private static function dropdownIdExists(string $table, int $id): bool
+    {
+        global $DB;
+        if ($id <= 0 || $table === '' || !isset($DB) || !$DB->tableExists($table)) {
+            return false;
+        }
+
+        $where = ['id' => $id];
+        if (method_exists($DB, 'fieldExists') && $DB->fieldExists($table, 'is_deleted')) {
+            $where['is_deleted'] = 0;
+        }
+
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => $table,
+            'WHERE'  => $where,
+            'LIMIT'  => 1,
+        ]) as $row) {
+            return (int) ($row['id'] ?? 0) === $id;
+        }
+
+        return false;
+    }
+
+    private static function findDropdownIdByName(string $table, string $value, int $entities_id): int
+    {
+        global $DB;
+        if ($table === '' || $value === '' || !isset($DB) || !$DB->tableExists($table)) {
+            return 0;
+        }
+
+        $needle = mb_strtolower($value);
+        $hasName = !method_exists($DB, 'fieldExists') || $DB->fieldExists($table, 'name');
+        $hasComplete = method_exists($DB, 'fieldExists') && $DB->fieldExists($table, 'completename');
+        $hasDeleted = method_exists($DB, 'fieldExists') && $DB->fieldExists($table, 'is_deleted');
+        $hasEntity = method_exists($DB, 'fieldExists') && $DB->fieldExists($table, 'entities_id');
+        $hasRecursive = method_exists($DB, 'fieldExists') && $DB->fieldExists($table, 'is_recursive');
+
+        if (!$hasName && !$hasComplete) {
+            return 0;
+        }
+
+        $select = ['id'];
+        if ($hasName) {
+            $select[] = 'name';
+        }
+        if ($hasComplete) {
+            $select[] = 'completename';
+        }
+        if ($hasEntity) {
+            $select[] = 'entities_id';
+        }
+        if ($hasRecursive) {
+            $select[] = 'is_recursive';
+        }
+        if ($hasDeleted) {
+            $select[] = 'is_deleted';
+        }
+
+        $fallback = 0;
+        foreach ($DB->request([
+            'SELECT' => $select,
+            'FROM'   => $table,
+        ]) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            if ($hasDeleted && (int) ($row['is_deleted'] ?? 0) === 1) {
+                continue;
+            }
+
+            $name = $hasName ? trim((string) ($row['name'] ?? '')) : '';
+            $complete = $hasComplete ? trim((string) ($row['completename'] ?? '')) : '';
+            $matched = ($name !== '' && mb_strtolower($name) === $needle)
+                || ($complete !== '' && mb_strtolower($complete) === $needle);
+            if (!$matched) {
+                continue;
+            }
+
+            if ($hasEntity) {
+                $rowEntity = (int) ($row['entities_id'] ?? 0);
+                $recursive = $hasRecursive && (int) ($row['is_recursive'] ?? 0) === 1;
+                if ($rowEntity === $entities_id || $recursive || $rowEntity === 0) {
+                    return $id;
+                }
+                if ($fallback === 0) {
+                    $fallback = $id;
+                }
+                continue;
+            }
+
+            return $id;
+        }
+
+        return $fallback;
     }
 
     /**
