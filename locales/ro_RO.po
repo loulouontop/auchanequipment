@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: auchanequipment\n"
-"POT-Creation-Date: 2026-12-17 15:35+0000\n"
-"PO-Revision-Date: 2026-12-17 15:35+0000\n"
+"POT-Creation-Date: 2026-12-20 10:50+0000\n"
+"PO-Revision-Date: 2026-12-20 10:50+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -357,8 +357,17 @@ msgstr "Linia %d: clasa activului indisponibilă, ignorată."
 msgid "Line %d: could not create model \"%s\"."
 msgstr "Linia %d: nu s-a putut crea modelul „%s”."
 
+msgid "Line %d: could not resolve %s \"%s\"."
+msgstr "Linia %d: nu s-a putut rezolva %s „%s”."
+
 msgid "Line %d: could not resolve location \"%s\"."
 msgstr "Linia %d: nu s-a putut rezolva locația „%s”."
+
+msgid "Line %d: could not resolve physical container \"%s\"."
+msgstr "Linia %d: nu s-a putut rezolva containerul fizic „%s”."
+
+msgid "Line %d: could not save %s for serial %s."
+msgstr "Linia %d: nu s-a putut salva %s pentru seria %s."
 
 msgid "Line %d: create failed for serial %s."
 msgstr "Linia %d: crearea pentru seria %s a eșuat."
@@ -371,6 +380,25 @@ msgstr "Linia %d: serie goală, ignorată."
 
 msgid "Line %d: not enough columns, skipped."
 msgstr "Linia %d: coloane insuficiente, ignorată."
+
+msgid "Line %d: physical container \"%s\" is not at the asset location."
+msgstr "Linia %d: containerul fizic „%s” nu este la locația activului."
+
+msgid "Line %d: physical container update failed for serial %s."
+msgstr "Linia %d: actualizarea containerului fizic pentru seria %s a eșuat."
+
+msgid ""
+"Line %d: physical container was not saved because Auchan Asset Tracker is "
+"not available."
+msgstr ""
+"Linia %d: containerul fizic nu a fost salvat deoarece Auchan Asset Tracker "
+"nu este disponibil."
+
+msgid ""
+"Line %d: physical container was not saved because the asset has no location."
+msgstr ""
+"Linia %d: containerul fizic nu a fost salvat deoarece activul nu are "
+"locație."
 
 msgid "Line %d: plugin fields update failed for serial %s."
 msgstr "Linia %d: actualizarea câmpurilor plugin pentru seria %s a eșuat."
@@ -472,6 +500,9 @@ msgstr "Deschis"
 
 msgid "Partner name"
 msgstr "Nume partener"
+
+msgid "Physical container"
+msgstr "Container fizic"
 
 msgid "Please choose a CSV file."
 msgstr "Vă rugăm să alegeți un fișier CSV."

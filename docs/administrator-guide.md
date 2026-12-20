@@ -124,6 +124,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | Serial number | Asset serial |
 | Model cantar | Model |
 | OBS | Comments |
+| Physical container | Auchan Asset Tracker physical container (`plugin_auchanassettracker_containers_id`). Accepts container id, code, name, or `Name (CODE)`. The asset must have a location. |
 
 **Required in mapping:** serial and model.
 
@@ -136,6 +137,7 @@ Import uses the **active GLPI entity** in session (entity **0** is valid).
 | Duplicate serial in same file | All matching rows skipped |
 | Serial on another asset type | Row skipped |
 | Missing model/serial | Skip + error |
+| Manufacturer / User | Matched by name, login, full name, or email, then written on create and update |
 
 ---
 

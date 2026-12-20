@@ -4,7 +4,7 @@ For developers maintaining the plugin. Functional behaviour is in the [User](use
 
 **Stack:** GLPI 11.x plugin, PHP 8.1+, MySQL/MariaDB, Twig (config UI), TCPDF (service card PDF), jQuery (`ticket-sn.js`, `form-sn.js`, `custom-fields.js`).
 
-**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.1.0**).
+**Version:** `PLUGIN_AUCHANEQUIPMENT_VERSION` in `setup.php` (currently **2.1.2**).
 
 ---
 
@@ -321,7 +321,7 @@ sequenceDiagram
 
 | Class | Role |
 |-------|------|
-| `Farcsvconfig` | Asset type, mappings, field choices per type |
+| `Farcsvconfig` | Asset type, mappings, field choices per type (includes Asset Tracker physical container) |
 | `Farcsvimport` | Rows, duplicate serial pre-scan, cross-asset-type guard |
 | `Entityhelper` | Active entity (incl. 0) |
 
